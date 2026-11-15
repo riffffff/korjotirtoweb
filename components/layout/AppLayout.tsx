@@ -34,7 +34,6 @@ export function SidebarProvider({ children }: SidebarProviderProps) {
         const saved = localStorage.getItem(SIDEBAR_COLLAPSED_KEY);
         if (saved !== null) {
             // Read persisted client state after SSR hydration.
-            // eslint-disable-next-line react-hooks/set-state-in-effect
             setIsCollapsed(saved === 'true');
         }
         setIsHydrated(true);

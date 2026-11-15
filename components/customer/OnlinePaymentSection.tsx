@@ -30,15 +30,13 @@ export default function OnlinePaymentSection({
     settings,
     embedded = false,
 }: OnlinePaymentSectionProps) {
-    const cached = proofStatusCache.get(customerId);
-    const isCacheFresh = cached && Date.now() - cached.timestamp < CACHE_TTL;
-
     const [phone, setPhone] = useState(defaultPhone || '');
     const [amount, setAmount] = useState('');
     const [note, setNote] = useState('');
     const [proof, setProof] = useState<File | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const [result, setResult] = useState<{ id: string; phone: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; message: string } | null>(() => {
+        const cached = proofStatusCache.get(customerId);
         if (cached?.data?.status === 'PENDING') {
             return {
                 id: cached.data.id,
@@ -50,7 +48,10 @@ export default function OnlinePaymentSection({
         return null;
     });
     const [error, setError] = useState<string | null>(null);
-    const [checkingStatus, setCheckingStatus] = useState(!isCacheFresh);
+    const [checkingStatus, setCheckingStatus] = useState(() => {
+        const cached = proofStatusCache.get(customerId);
+        return !(cached && Date.now() - cached.timestamp < CACHE_TTL);
+    });
     const [copied, setCopied] = useState(false);
 
     useEffect(() => {
