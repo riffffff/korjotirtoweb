@@ -93,6 +93,7 @@ export async function approvePaymentProof(id: string, verifiedBy: string) {
                 cashAmount: Number(proof.amount),
                 saveToDeposit: 0,
                 useDeposit: 0,
+                isOnline: true,
             });
         const updatedProof = await tx.paymentProof.update({
             where: { id: proof.id },

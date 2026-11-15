@@ -15,6 +15,7 @@ export async function processCustomerPaymentInTransaction(tx: PaymentTransaction
     cashAmount: number;
     saveToDeposit: number;
     useDeposit: number;
+    isOnline?: boolean;
 }) {
         const customer = await tx.customer.findFirst({ where: { id: params.customerId, deletedAt: null } });
         if (!customer) throw new Error('Customer not found');
@@ -70,9 +71,17 @@ export async function processCustomerPaymentInTransaction(tx: PaymentTransaction
         }
         const depositBalance = Number(customer.balance) - params.useDeposit + params.saveToDeposit;
         const totalPaid = Number(customer.totalPaid) + allocation.allocatedAmount;
-        const description = allocation.bills.filter((bill) => bill.paymentStatus === 'PAID').length
-            ? `Lunas: ${allocation.bills.filter((bill) => bill.paymentStatus === 'PAID').map((bill) => periodName(bill.period)).join(', ')}`
+        const paidPeriods = allocation.bills
+            .filter((bill) => bill.paymentStatus === 'PAID')
+            .map((bill) => periodName(bill.period));
+        const baseDescription = paidPeriods.length
+            ? `Lunas: ${paidPeriods.join(', ')}`
             : 'Pembayaran';
+        const description = params.isOnline
+            ? paidPeriods.length
+                ? `Pembayaran Online - ${baseDescription}`
+                : 'Pembayaran Online'
+            : baseDescription;
         const updatedCustomer = await tx.customer.update({
             where: { id: params.customerId },
             data: { totalPaid, balance: depositBalance },

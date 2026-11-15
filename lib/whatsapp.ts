@@ -66,11 +66,14 @@ export function generateBillMessage(
     unpaidBills: BillHistoryItem[],
     messageTemplate?: string
 ): string {
-    const billLines = unpaidBills.map((bill) =>
-        `• ${formatPeriod(bill.period)}: ${formatCurrency(bill.penalty > 0 ? bill.totalWithPenalty : bill.totalAmount)}${bill.penalty > 0 ? ' (termasuk denda)' : ''}`
-    ).join('\n');
+    const billLines = unpaidBills.map((bill) => {
+        const suffix = bill.paymentStatus === 'PARTIAL'
+            ? (bill.penalty > 0 ? ' (sisa, termasuk denda)' : ' (sisa)')
+            : (bill.penalty > 0 ? ' (termasuk denda)' : '');
+        return `• ${formatPeriod(bill.period)}: ${formatCurrency(bill.remaining)}${suffix}`;
+    }).join('\n');
 
-    const totalDebt = unpaidBills.reduce((sum, bill) => sum + (bill.penalty > 0 ? bill.totalWithPenalty : bill.totalAmount), 0);
+    const totalDebt = unpaidBills.reduce((sum, bill) => sum + bill.remaining, 0);
 
     const billLink = `${WEB_URL}/customerNumber/${customer.customerNumber}`;
     const templateToUse = messageTemplate?.trim() || DEFAULT_WA_BILL_TEMPLATE;

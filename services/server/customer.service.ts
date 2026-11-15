@@ -106,7 +106,7 @@ export async function getAllCustomers(isAdmin: boolean) {
                 where: { deletedAt: null, bill: { deletedAt: null, paymentStatus: { not: 'PAID' } } },
                 select: {
                     period: true,
-                    bill: { select: { remaining: true, paymentStatus: true, paidAt: true } },
+                    bill: { select: { totalAmount: true, amountPaid: true, paymentStatus: true, paidAt: true } },
                 },
             },
         },
@@ -120,7 +120,11 @@ export async function getAllCustomers(isAdmin: boolean) {
                 reading.bill.paymentStatus === 'PAID' ? 'PAID' : reading.bill.paymentStatus === 'PARTIAL' ? 'PARTIAL' : 'UNPAID',
                 reading.bill.paidAt,
             );
-            return sum + Number(reading.bill.remaining) + penalty;
+            const remaining = Math.max(
+                0,
+                Number(reading.bill.totalAmount) + penalty - Number(reading.bill.amountPaid),
+            );
+            return sum + remaining;
         }, 0);
 
         return {
@@ -163,17 +167,23 @@ export async function getCustomerDetail(customerId: string, isAdmin = false) {
             ? bill.paymentStatus
             : 'UNPAID';
         const penalty = calculateBillPenalty(bill.meterReading.period, paymentStatus, bill.paidAt);
+        const totalAmount = Number(bill.totalAmount);
+        const totalWithPenalty = totalAmount + penalty;
+        const amountPaid = Number(bill.amountPaid);
+        const remaining = paymentStatus === 'PAID'
+            ? 0
+            : Math.max(0, totalWithPenalty - amountPaid);
         return {
             id: bill.id,
             period: bill.meterReading.period,
             meterStart: bill.meterReading.meterStart,
             meterEnd: bill.meterReading.meterEnd,
             usage: bill.meterReading.usage,
-            totalAmount: Number(bill.totalAmount),
+            totalAmount,
             penalty,
-            totalWithPenalty: Number(bill.totalAmount) + penalty,
-            amountPaid: Number(bill.amountPaid),
-            remaining: Number(bill.remaining) + penalty,
+            totalWithPenalty,
+            amountPaid,
+            remaining,
             paymentStatus,
             paidAt: bill.paidAt,
             items: bill.items.map((item) => ({
@@ -186,7 +196,7 @@ export async function getCustomerDetail(customerId: string, isAdmin = false) {
     });
     const unpaidTotal = formattedBills
         .filter((bill) => bill.paymentStatus !== 'PAID')
-        .reduce((sum, bill) => sum + bill.totalWithPenalty - bill.amountPaid, 0);
+        .reduce((sum, bill) => sum + bill.remaining, 0);
 
     return {
         customer: {

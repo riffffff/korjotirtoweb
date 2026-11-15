@@ -111,7 +111,11 @@ export async function softDeleteBill(billId: string) {
                 customerId: bill.meterReading.customerId,
                 deletedAt: null,
                 description: {
-                    in: [`Lunas: ${periodName(period)}`, `Pembayaran tagihan periode ${period}`],
+                    in: [
+                        `Lunas: ${periodName(period)}`,
+                        `Pembayaran Online - Lunas: ${periodName(period)}`,
+                        `Pembayaran tagihan periode ${period}`,
+                    ],
                 },
             },
             data: { deletedAt },
@@ -257,7 +261,11 @@ export async function softDeleteBillsByPeriod(period: string) {
                     customerId: { in: customerIds },
                     deletedAt: null,
                     description: {
-                        in: [`Lunas: ${periodName(period)}`, `Pembayaran tagihan periode ${period}`],
+                        in: [
+                            `Lunas: ${periodName(period)}`,
+                            `Pembayaran Online - Lunas: ${periodName(period)}`,
+                            `Pembayaran tagihan periode ${period}`,
+                        ],
                     },
                 },
                 data: { deletedAt },

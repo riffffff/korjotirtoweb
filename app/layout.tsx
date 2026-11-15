@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   manifest: '/manifest.json',
   icons: {
     icon: '/icon.svg',
-    apple: '/icon.svg',
+    apple: '/icons/icon-192x192.png',
   },
   appleWebApp: {
     capable: true,
