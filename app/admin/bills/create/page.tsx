@@ -62,7 +62,7 @@ export default function CreateBillsPage() {
     const createBillsLoading = (
         <AppLayout>
             <PageHeader title="Tambah Tagihan per Periode" subtitle="Buat tagihan untuk semua pelanggan" actions={<DashboardNavigationButton />} />
-            <main className="max-w-7xl mx-auto px-4 md:px-6 py-5 md:py-6 space-y-4">
+            <main className="w-full px-4 md:px-6 py-5 md:py-6 space-y-4">
                 <LoadingState variant="skeleton-form" />
             </main>
         </AppLayout>
@@ -74,7 +74,7 @@ export default function CreateBillsPage() {
         <AppLayout>
             <PageHeader title="Tambah Tagihan per Periode" subtitle="Buat tagihan untuk semua pelanggan" actions={<DashboardNavigationButton />} />
 
-            <main className="max-w-7xl mx-auto px-4 md:px-6 py-5 md:py-6 space-y-4">
+            <main className="w-full px-4 md:px-6 py-5 md:py-6 space-y-4">
                 <section className="bg-white rounded-xl border border-neutral-200 p-4 space-y-4">
                     <div>
                         <label className="block text-sm font-medium text-neutral-700 mb-2">

@@ -185,7 +185,7 @@ export default function HomePage() {
     return (
       <AppLayout>
         <header className="sticky top-0 z-10 bg-white/80 backdrop-blur-md border-b border-neutral-100">
-          <div className="max-w-7xl mx-auto px-4 md:px-6 py-3 md:py-4 flex items-center justify-between gap-3">
+          <div className="w-full px-4 md:px-6 py-3 md:py-4 flex items-center justify-between gap-3">
             <div className="md:hidden">
               <Logo size="md" theme="light" showText={true} />
             </div>
@@ -195,7 +195,7 @@ export default function HomePage() {
             </div>
           </div>
         </header>
-        <main className="max-w-7xl mx-auto px-4 md:px-6 py-5 md:py-6 space-y-4">
+        <main className={`${isAdmin ? 'w-full' : 'max-w-6xl mx-auto'} px-4 md:px-6 py-5 md:py-6 space-y-4`}>
           <div className="flex gap-2">
             <div className="w-full h-12 bg-neutral-200 rounded-xl animate-pulse" />
           </div>
@@ -208,14 +208,16 @@ export default function HomePage() {
   return (
     <AppLayout>
       <header className="sticky top-0 z-10 bg-white/80 backdrop-blur-md border-b border-neutral-100">
-        <div className="max-w-7xl mx-auto px-4 md:px-6 py-3 md:py-4 flex items-center justify-between gap-3">
-          <div className="md:hidden">
+        <div className={`${isAdmin ? 'w-full' : 'max-w-6xl mx-auto'} px-4 md:px-6 py-3 md:py-4 flex items-center justify-between gap-3`}>
+          <div className={isAdmin ? 'md:hidden' : ''}>
             <Logo size="md" theme="light" showText={true} />
           </div>
-          <div className="hidden md:block">
-            <h1 className="text-xl font-bold text-neutral-800">Daftar Pelanggan</h1>
-            <p className="text-sm text-neutral-500">Kelola data pelanggan air</p>
-          </div>
+          {isAdmin && (
+            <div className="hidden md:block">
+              <h1 className="text-xl font-bold text-neutral-800">Daftar Pelanggan</h1>
+              <p className="text-sm text-neutral-500">Kelola data pelanggan air</p>
+            </div>
+          )}
           {/* Mobile-only admin buttons - hidden on tablet/laptop where sidebar is used */}
           {isAdmin && (
             <div className="flex gap-2 md:hidden">
@@ -265,7 +267,7 @@ export default function HomePage() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 md:px-6 py-5 md:py-6 space-y-4">
+      <main className={`${isAdmin ? 'w-full' : 'max-w-6xl mx-auto'} px-4 md:px-6 py-5 md:py-6 space-y-4`}>
         {/* Add Customer Form - Inline collapsible */}
         {isAdmin && showAddForm && (
           <div className="bg-white rounded-xl border border-neutral-200 p-4 animate-in slide-in-from-top-2 duration-200">
@@ -588,9 +590,9 @@ export default function HomePage() {
 
         {/* Customer List */}
         {!loading && !error && (
-          <div className="space-y-3">
+          <div className={isAdmin ? 'space-y-3' : 'grid grid-cols-1 md:grid-cols-2 gap-3'}>
             {filteredCustomers.length === 0 ? (
-              <div className="space-y-3">
+              <div className="space-y-3 col-span-full">
                 <EmptyState
                   title={search || hasActiveFilters ? 'Pelanggan tidak ditemukan' : 'Belum ada pelanggan'}
                   description={

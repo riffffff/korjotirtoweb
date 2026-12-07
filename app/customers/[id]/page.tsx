@@ -9,9 +9,12 @@ import { customerClient as customerService } from '@/services/client/customer.cl
 import { billClient } from '@/services/client/bill.client';
 import { openBillNotification } from '@/lib/whatsapp';
 import AppLayout from '@/components/layout/AppLayout';
+import PageHeader from '@/components/layout/PageHeader';
 import PaymentSection from '@/components/customer/PaymentSection';
 import OnlinePaymentSection from '@/components/customer/OnlinePaymentSection';
 import PaymentContainer from '@/components/customer/PaymentContainer';
+import PaymentBottomBar from '@/components/customer/PaymentBottomBar';
+import type { CustomerPaymentProofStatus } from '@/services/client/payment-proof.client';
 import LoadingState from '@/components/state/LoadingState';
 import ErrorState from '@/components/state/ErrorState';
 import Modal from '@/components/ui/Modal';
@@ -19,7 +22,7 @@ import CustomerForm from '@/components/customer/CustomerForm';
 import Button from '@/components/ui/Button';
 import { formatCurrency } from '@/lib/formatCurrency';
 import { formatDateShort, formatDateTime, formatPeriod } from '@/lib/formatDate';
-import { ArrowLeft, ChevronDown, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { WhatsAppIcon } from '@/components/ui/Icons';
 
 export default function CustomerDetailPage() {
@@ -35,6 +38,8 @@ export default function CustomerDetailPage() {
 
     // Track which bill is expanded (latest by default = index 0)
     const [expandedIndex, setExpandedIndex] = useState<number>(0);
+    const [visibleBillsCount, setVisibleBillsCount] = useState<number>(1);
+    const [visiblePaymentsCount, setVisiblePaymentsCount] = useState<number>(3);
     const [showEditModal, setShowEditModal] = useState(false);
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
     const [deleting, setDeleting] = useState(false);
@@ -51,11 +56,14 @@ export default function CustomerDetailPage() {
     const [newBillMeterEnd, setNewBillMeterEnd] = useState('');
     const [addingBill, setAddingBill] = useState(false);
     const [feedback, setFeedback] = useState<{ title: string; message: string } | null>(null);
+    const [isPaymentSheetOpen, setIsPaymentSheetOpen] = useState(false);
+    const [proofStatus, setProofStatus] = useState<CustomerPaymentProofStatus['status'] | null>(null);
 
     const handlePayment = async (amount: number, saveToBalance: number = 0, balanceUsed: number = 0) => {
         if (!customerId) return;
         try {
             await customerService.pay(customerId, amount, saveToBalance, balanceUsed);
+            setIsPaymentSheetOpen(false);
             clearCustomerCaches();
             refetch();
         } catch (err) {
@@ -201,7 +209,7 @@ export default function CustomerDetailPage() {
         }
     };
 
-    if (loading) return <AppLayout><main className="max-w-7xl mx-auto px-4 md:px-6 py-5 md:py-6"><LoadingState variant="skeleton-detail" /></main></AppLayout>;
+    if (loading) return <AppLayout><main className={`${isAdmin ? 'w-full' : 'max-w-6xl mx-auto'} px-4 md:px-6 py-5 md:py-6`}><LoadingState variant="skeleton-detail" /></main></AppLayout>;
     if (error) return <AppLayout><ErrorState message={error} /></AppLayout>;
     if (!customer) return <AppLayout><ErrorState message="Pelanggan tidak ditemukan" /></AppLayout>;
 
@@ -209,91 +217,81 @@ export default function CustomerDetailPage() {
 
     return (<>
         <AppLayout>
-            <div className="max-w-7xl mx-auto px-4 md:px-6 py-5 md:py-6 space-y-4">
-                {/* Desktop Breadcrumbs */}
-                <div className="hidden md:flex items-center gap-2 text-sm text-neutral-500">
-                    <Link href="/" className="hover:text-blue-600 transition-colors">
-                        Pelanggan
-                    </Link>
-                    <span>/</span>
-                    <span className="text-neutral-800 font-medium">{customer.name}</span>
-                </div>
-
-                {/* Customer Header */}
-                <div className="bg-white rounded-xl p-4 border border-neutral-200">
-                    {/* Top Action & Back Bar */}
-                    <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-neutral-100">
+            <PageHeader
+                title={customer.name}
+                subtitle={isAdmin && customer.phone ? `No. ${customer.customerNumber} • ${customer.phone}` : `Pelanggan No. ${customer.customerNumber}`}
+                containerClassName={isAdmin ? 'w-full' : 'max-w-6xl mx-auto'}
+                leftAction={
+                    <div className="flex items-center gap-2.5 shrink-0">
                         <Link
                             href="/"
                             aria-label="Kembali ke Daftar Pelanggan"
                             title="Kembali ke Daftar Pelanggan"
-                            className="inline-flex items-center gap-1.5 text-xs md:text-sm font-medium text-neutral-600 hover:text-blue-600 transition-colors py-1 px-2.5 -ml-2 rounded-lg hover:bg-neutral-100"
+                            className="p-2 -ml-2 rounded-lg text-neutral-600 hover:text-blue-600 hover:bg-neutral-100 transition-colors"
                         >
-                            <ArrowLeft className="w-4 h-4" />
-                            <span>Kembali</span>
+                            <ArrowLeft className="w-5 h-5" />
                         </Link>
-                        {isAdmin && (
-                            <div className="flex items-center gap-2">
-                                <button
-                                    onClick={() => setShowEditModal(true)}
-                                    className="p-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 transition-colors"
-                                    title="Edit Pelanggan"
-                                >
-                                    <Pencil className="w-4 h-4" />
-                                </button>
-                                <button
-                                    onClick={() => setShowDeleteConfirm(true)}
-                                    className="p-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 transition-colors"
-                                    title="Hapus Pelanggan"
-                                >
-                                    <Trash2 className="w-4 h-4" />
-                                </button>
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Customer Profile Info (Full Width, No Truncation) */}
-                    <div className="flex items-center gap-3.5">
-                        <div className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-blue-100 flex items-center justify-center shrink-0">
-                            <span className="text-blue-600 font-bold text-lg md:text-xl">
+                        <div className="w-9 h-9 md:w-10 md:h-10 rounded-full bg-blue-100 flex items-center justify-center shrink-0">
+                            <span className="text-blue-600 font-bold text-sm md:text-base">
                                 {customer.customerNumber}
                             </span>
                         </div>
-                        <div className="min-w-0 flex-1">
-                            <h1 className="text-xl md:text-2xl font-bold text-neutral-800 break-words leading-snug">
-                                {customer.name}
-                            </h1>
-                            {isAdmin && customer.phone && (
-                                <p className="text-xs md:text-sm text-neutral-500 mt-0.5">{customer.phone}</p>
-                            )}
-                        </div>
                     </div>
-
-                    {/* WhatsApp Button - Admin only, if has phone and unpaid bills */}
-                    {isAdmin && customer.phone && unpaidBills.length > 0 && (
-                        <div className="mt-4 pt-4 border-t border-neutral-100 space-y-2">
-                            <button
-                                onClick={handleSendWhatsApp}
-                                disabled={sendingWA}
-                                className="w-full py-2.5 px-4 bg-green-500 hover:bg-green-600 disabled:bg-green-300 text-white font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors text-sm"
-                            >
-                                <WhatsAppIcon className="w-4 h-4" />
-                                {sendingWA ? 'Mengirim...' : 'Kirim Tagihan via WhatsApp'}
-                            </button>
-                            {waResult && (
-                                <div className={`text-center text-sm py-2 rounded-lg ${waResult.success ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                                    {waResult.message}
+                }
+                actions={
+                    isAdmin ? (
+                        <div className="flex items-center gap-2 shrink-0">
+                            {customer.phone && unpaidBills.length > 0 && (
+                                <div className="flex items-center gap-2.5">
+                                    {customer.lastNotifiedAt && (
+                                        <span className="hidden lg:inline-flex items-center text-xs text-neutral-500 bg-neutral-100 px-2.5 py-1.5 rounded-lg whitespace-nowrap">
+                                            Terakhir dikirim: {formatDateTime(customer.lastNotifiedAt)}
+                                        </span>
+                                    )}
+                                    <button
+                                        onClick={handleSendWhatsApp}
+                                        disabled={sendingWA}
+                                        className="h-9 md:h-10 px-2.5 md:px-4 bg-green-500 hover:bg-green-600 disabled:bg-green-300 text-white font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors text-sm shadow-xs"
+                                        title={customer.lastNotifiedAt ? `Terakhir dikirim: ${formatDateTime(customer.lastNotifiedAt)}` : 'Kirim Tagihan via WhatsApp'}
+                                    >
+                                        <WhatsAppIcon className="w-4 h-4 shrink-0" />
+                                        <span className="hidden md:inline">{sendingWA ? 'Mengirim...' : 'Kirim WA'}</span>
+                                    </button>
                                 </div>
                             )}
-                            {customer.lastNotifiedAt && (
-                                <p className="text-xs text-neutral-400 text-center">
-                                    Terakhir dikirim: {formatDateTime(customer.lastNotifiedAt)}
-                                </p>
-                            )}
+                            <button
+                                onClick={() => setShowEditModal(true)}
+                                className="h-9 md:h-10 px-2.5 md:px-4 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-600 font-semibold flex items-center justify-center gap-1.5 transition-colors text-sm border border-blue-100"
+                                title="Edit Pelanggan"
+                            >
+                                <Pencil className="w-4 h-4 shrink-0" />
+                                <span className="hidden md:inline">Edit</span>
+                            </button>
+                            <button
+                                onClick={() => setShowDeleteConfirm(true)}
+                                className="h-9 md:h-10 px-2.5 md:px-4 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-semibold flex items-center justify-center gap-1.5 transition-colors text-sm border border-red-100"
+                                title="Hapus Pelanggan"
+                            >
+                                <Trash2 className="w-4 h-4 shrink-0" />
+                                <span className="hidden md:inline">Hapus</span>
+                            </button>
                         </div>
-                    )}
-                </div>
+                    ) : undefined
+                }
+            />
+            <div
+                className={`${isAdmin ? 'w-full' : 'max-w-6xl mx-auto'} px-4 md:px-6 py-5 md:py-6 space-y-4 ${
+                    customer.unpaidTotal > 0 ? 'pb-8 md:pb-28 lg:pb-6' : ''
+                }`}
+            >
+                {isAdmin && waResult && (
+                    <div className={`px-3 py-2 rounded-xl text-xs md:text-sm font-medium ${waResult.success ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                        {waResult.message}
+                    </div>
+                )}
 
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-6 items-start">
+                <div className="space-y-4">
                 {/* Outstanding Balance Card - Only show when there's outstanding balance */}
                 {customer.unpaidTotal > 0 && (
                     <div className="rounded-xl p-4 bg-linear-to-r from-orange-500 to-red-500">
@@ -334,70 +332,8 @@ export default function CustomerDetailPage() {
                     </div>
                 )}
 
-
-                {/* Riwayat Pembayaran (Payment History) */}
-                <div className="bg-white rounded-xl border border-neutral-200 p-4">
-                    <h2 className="text-base font-bold text-neutral-800 mb-3">Riwayat Pembayaran</h2>
-                    {!payments || payments.length === 0 ? (
-                        <p className="text-sm text-neutral-400 italic">Belum ada riwayat pembayaran</p>
-                    ) : (
-                        <div className="space-y-3">
-                            {payments.map((payment) => (
-                                <div key={payment.id} className="flex justify-between items-start text-sm pb-3 border-b border-neutral-100 last:border-0 last:pb-0">
-                                    <div>
-                                        <p className="font-medium text-neutral-800">
-                                            {formatDateShort(payment.createdAt)}
-                                        </p>
-                                        <p className="text-xs text-neutral-500 mt-0.5 max-w-50">
-                                            {payment.description}
-                                        </p>
-                                    </div>
-                                    <div className="text-right">
-                                        <p className="font-bold text-green-600">
-                                            {formatCurrency(payment.amount)}
-                                        </p>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </div>
-
-                {customer.unpaidTotal > 0 && (
-                    <PaymentContainer
-                        isAdmin={isAdmin}
-                        cashPayment={
-                            <PaymentSection
-                                embedded
-                                totalAmount={customer.unpaidTotal}
-                                customerBalance={customer.depositBalance}
-                                onPay={handlePayment}
-                            />
-                        }
-                        onlinePayment={
-                            <OnlinePaymentSection
-                                embedded
-                                customerId={customer.id}
-                                customerName={customer.name}
-                                customerNumber={customer.customerNumber}
-                                defaultPhone={isAdmin ? customer.phone : ''}
-                                totalAmount={customer.unpaidTotal}
-                                settings={settings}
-                            />
-                        }
-                    />
-                )}
-
-                {/* All Paid */}
-                {customer.unpaidTotal <= 0 && (
-                    <div className="py-4 bg-green-50 rounded-xl text-center border border-green-200">
-                        <p className="text-green-600 font-semibold text-lg">✓ LUNAS SEMUA</p>
-                        <p className="text-green-500 text-sm">Tidak ada tagihan</p>
-                    </div>
-                )}
-
                 {/* Bill History */}
-                <div className="space-y-3">
+                <div className="bg-white rounded-xl border border-neutral-200 p-4 space-y-3">
                     <div className="flex items-center justify-between">
                         <h2 className="text-base font-bold text-neutral-800">Riwayat Tagihan</h2>
                         {isAdmin && (
@@ -423,42 +359,43 @@ export default function CustomerDetailPage() {
                             Belum ada tagihan
                         </div>
                     ) : (
-                        bills.map((bill, index) => (
+                        <>
+                        <div className="max-h-115 overflow-y-auto pr-1 space-y-3">
+                        {bills.slice(0, visibleBillsCount).map((bill, index) => (
                             <div
                                 key={bill.id}
-                                className="bg-white rounded-xl border border-neutral-200 overflow-hidden"
+                                className="pb-3 border-b border-neutral-100 last:border-0 last:pb-0"
                             >
                                 {/* Bill Header - Always visible */}
                                 <div
                                     onClick={() => toggleExpand(index)}
-                                    className="p-4 cursor-pointer hover:bg-neutral-50 transition-colors"
+                                    className="py-1 px-1 -mx-1 rounded-lg cursor-pointer hover:bg-neutral-50 transition-colors"
                                 >
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex items-center gap-3">
-                                            <div className={`w-2 h-2 rounded-full ${bill.paymentStatus === 'PAID' ? 'bg-green-500' :
+                                    <div className="flex items-center justify-between gap-2">
+                                        <div className="flex items-center gap-2.5 min-w-0">
+                                            <div className={`w-2 h-2 rounded-full shrink-0 ${bill.paymentStatus === 'PAID' ? 'bg-green-500' :
                                                 bill.paymentStatus === 'PARTIAL' ? 'bg-yellow-500' :
                                                     'bg-red-500'
                                                 }`} />
-                                            <div>
-                                                <p className="font-semibold text-neutral-800">
+                                            <div className="min-w-0">
+                                                <p className="font-medium text-sm text-neutral-800">
                                                     {formatPeriod(bill.period)}
                                                 </p>
-                                                <div className="flex items-center gap-2">
-                                                    <p className="text-xs text-neutral-400">
+                                                <div className="flex items-center gap-2 mt-0.5">
+                                                    <p className="text-xs text-neutral-500">
                                                         Pemakaian: {bill.usage} m³
                                                     </p>
                                                     {bill.penalty > 0 && (
-                                                        <span className="text-xs bg-red-100 text-red-600 px-1.5 py-0.5 rounded">
+                                                        <span className="text-[11px] bg-red-100 text-red-600 px-1.5 py-0.5 rounded font-medium">
                                                             +Denda
                                                         </span>
                                                     )}
                                                 </div>
                                             </div>
-
                                         </div>
-                                        <div className="text-right flex items-center gap-2">
+                                        <div className="text-right flex items-center gap-2 shrink-0">
                                             <div>
-                                                    <p className="font-bold text-neutral-800">
+                                                <p className="font-bold text-sm text-neutral-800">
                                                     {formatCurrency(bill.penalty > 0 ? bill.totalWithPenalty : bill.totalAmount)}
                                                 </p>
                                                 <p className={`text-xs ${bill.paymentStatus === 'PAID' ? 'text-green-600' :
@@ -470,14 +407,14 @@ export default function CustomerDetailPage() {
                                                             'Belum Bayar'}
                                                 </p>
                                             </div>
-                                            <ChevronDown className={`w-5 h-5 text-neutral-400 transition-transform ${expandedIndex === index ? 'rotate-180' : ''}`} />
+                                            <ChevronDown className={`w-4 h-4 text-neutral-400 transition-transform ${expandedIndex === index ? 'rotate-180' : ''}`} />
                                         </div>
                                     </div>
                                 </div>
 
                                 {/* Bill Detail - Expandable */}
                                 {expandedIndex === index && (
-                                    <div className="px-4 pb-4 border-t border-neutral-100">
+                                    <div className="mt-2 pt-3 border-t border-neutral-100 bg-neutral-50/60 rounded-lg px-3 pb-3">
                                         {/* Meter Reading */}
                                         <div className="grid grid-cols-3 gap-2 py-3">
                                             <div className="text-center">
@@ -544,11 +481,188 @@ export default function CustomerDetailPage() {
                                     </div>
                                 )}
                             </div>
-                        ))
+                        ))}
+                        </div>
+                        {(visibleBillsCount < bills.length || visibleBillsCount > 1) && (
+                            <div className="pt-2 border-t border-neutral-100 flex items-center gap-2">
+                                {visibleBillsCount < bills.length && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setVisibleBillsCount((prev) => prev + 3)}
+                                        className="flex-1 py-2 px-3 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                                    >
+                                        <ChevronDown className="w-4 h-4" />
+                                        <span>Lihat lebih banyak lagi</span>
+                                    </button>
+                                )}
+                                {visibleBillsCount > 1 && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setVisibleBillsCount(1)}
+                                        aria-label="Ringkas riwayat tagihan"
+                                        title="Ringkas"
+                                        className="p-2 rounded-lg text-neutral-500 hover:text-neutral-700 hover:bg-neutral-100 transition-colors shrink-0"
+                                    >
+                                        <X className="w-4 h-4" />
+                                    </button>
+                                )}
+                            </div>
+                        )}
+                        </>
                     )}
+                </div>
+                </div>
+
+                <div className="space-y-4">
+                {/* Inline Payment Card - Desktop only (mobile/tablet uses sticky bottom bar + bottom sheet) */}
+                {customer.unpaidTotal > 0 && (
+                    <div className="hidden lg:block">
+                        <PaymentContainer
+                            isAdmin={isAdmin}
+                            cashPayment={
+                                <PaymentSection
+                                    embedded
+                                    totalAmount={customer.unpaidTotal}
+                                    customerBalance={customer.depositBalance}
+                                    onPay={handlePayment}
+                                />
+                            }
+                            onlinePayment={
+                                <OnlinePaymentSection
+                                    embedded
+                                    idPrefix="desktop-"
+                                    customerId={customer.id}
+                                    customerName={customer.name}
+                                    customerNumber={customer.customerNumber}
+                                    defaultPhone={isAdmin ? customer.phone : ''}
+                                    totalAmount={customer.unpaidTotal}
+                                    settings={settings}
+                                    onProofStatusChange={setProofStatus}
+                                />
+                            }
+                        />
+                    </div>
+                )}
+
+                {/* All Paid */}
+                {customer.unpaidTotal <= 0 && (
+                    <div className="py-4 bg-green-50 rounded-xl text-center border border-green-200">
+                        <p className="text-green-600 font-semibold text-lg">✓ LUNAS SEMUA</p>
+                        <p className="text-green-500 text-sm">Tidak ada tagihan</p>
+                    </div>
+                )}
+
+                {/* Riwayat Pembayaran (Payment History) */}
+                <div className="bg-white rounded-xl border border-neutral-200 p-4 space-y-3">
+                    <h2 className="text-base font-bold text-neutral-800">Riwayat Pembayaran</h2>
+                    {!payments || payments.length === 0 ? (
+                        <p className="text-sm text-neutral-400 italic">Belum ada riwayat pembayaran</p>
+                    ) : (
+                        <>
+                        <div className="max-h-115 overflow-y-auto pr-1 space-y-3">
+                            {payments.slice(0, visiblePaymentsCount).map((payment) => {
+                                const isTransfer = (payment.description || '').toLowerCase().includes('online');
+                                return (
+                                    <div key={payment.id} className="flex justify-between items-start gap-3 text-sm pb-3 border-b border-neutral-100 last:border-0 last:pb-0">
+                                        <div className="min-w-0">
+                                            <div className="flex items-center gap-2 flex-wrap">
+                                                <p className="font-medium text-neutral-800">
+                                                    {formatDateShort(payment.createdAt)}
+                                                </p>
+                                                <span
+                                                    className={`text-[11px] px-1.5 py-0.5 rounded font-medium border ${
+                                                        isTransfer
+                                                            ? 'bg-sky-50 text-sky-700 border-sky-200'
+                                                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                    }`}
+                                                >
+                                                    {isTransfer ? 'Transfer' : 'Tunai'}
+                                                </span>
+                                            </div>
+                                            <p className="text-xs text-neutral-500 mt-0.5">
+                                                {payment.description}
+                                            </p>
+                                        </div>
+                                        <div className="text-right shrink-0">
+                                            <p className="font-bold text-green-600">
+                                                {formatCurrency(payment.amount)}
+                                            </p>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                        {(visiblePaymentsCount < payments.length || visiblePaymentsCount > 3) && (
+                            <div className="pt-2 border-t border-neutral-100 flex items-center gap-2">
+                                {visiblePaymentsCount < payments.length && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setVisiblePaymentsCount((prev) => prev + 3)}
+                                        className="flex-1 py-2 px-3 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                                    >
+                                        <ChevronDown className="w-4 h-4" />
+                                        <span>Lihat lebih banyak lagi</span>
+                                    </button>
+                                )}
+                                {visiblePaymentsCount > 3 && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setVisiblePaymentsCount(3)}
+                                        aria-label="Ringkas riwayat pembayaran"
+                                        title="Ringkas"
+                                        className="p-2 rounded-lg text-neutral-500 hover:text-neutral-700 hover:bg-neutral-100 transition-colors shrink-0"
+                                    >
+                                        <X className="w-4 h-4" />
+                                    </button>
+                                )}
+                            </div>
+                        )}
+                        </>
+                    )}
+                </div>
+                </div>
                 </div>
             </div>
         </AppLayout>
+
+        {/* Sticky Bottom Bar + Payment Bottom Sheet (Mobile & Tablet) */}
+        {customer.unpaidTotal > 0 && (
+            <PaymentBottomBar
+                totalAmount={customer.unpaidTotal}
+                unpaidBillsCount={unpaidBills.length}
+                isAdmin={isAdmin}
+                proofStatus={proofStatus}
+                isOpen={isPaymentSheetOpen}
+                onOpen={() => setIsPaymentSheetOpen(true)}
+                onClose={() => setIsPaymentSheetOpen(false)}
+            >
+                <PaymentContainer
+                    isAdmin={isAdmin}
+                    inSheet
+                    cashPayment={
+                        <PaymentSection
+                            embedded
+                            totalAmount={customer.unpaidTotal}
+                            customerBalance={customer.depositBalance}
+                            onPay={handlePayment}
+                        />
+                    }
+                    onlinePayment={
+                        <OnlinePaymentSection
+                            embedded
+                            idPrefix="sheet-"
+                            customerId={customer.id}
+                            customerName={customer.name}
+                            customerNumber={customer.customerNumber}
+                            defaultPhone={isAdmin ? customer.phone : ''}
+                            totalAmount={customer.unpaidTotal}
+                            settings={settings}
+                            onProofStatusChange={setProofStatus}
+                        />
+                    }
+                />
+            </PaymentBottomBar>
+        )}
 
         {/* Edit Customer Modal */}
         <Modal

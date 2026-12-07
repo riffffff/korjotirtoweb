@@ -93,7 +93,7 @@ export default function AdminDashboard() {
     const dashboardLoading = (
         <AppLayout>
             <PageHeader title="Dashboard" subtitle="Ringkasan statistik pembayaran" />
-            <main className="relative max-w-7xl mx-auto px-4 md:px-6 py-6 pb-24 md:py-8 md:pb-8">
+            <main className="relative w-full px-4 md:px-6 py-6 pb-24 md:py-8 md:pb-8">
                 <LoadingState variant="skeleton-dashboard" />
             </main>
         </AppLayout>
@@ -113,7 +113,7 @@ export default function AdminDashboard() {
             {/* Header */}
             <PageHeader title="Dashboard" subtitle="Ringkasan statistik pembayaran" />
 
-            <main className="relative max-w-7xl mx-auto px-4 py-6 pb-28 md:px-6 md:py-8 md:pb-8">
+            <main className="relative w-full px-4 py-6 pb-28 md:px-6 md:py-8 md:pb-8">
                 {loading ? (
                     <LoadingState variant="skeleton-dashboard" />
                 ) : data && (
@@ -214,7 +214,7 @@ export default function AdminDashboard() {
                             </div>
 
                             <div className="col-start-1 row-start-3 col-span-2 md:col-span-2 md:row-auto lg:col-span-4 lg:col-start-auto lg:row-start-auto">
-                                <PaymentTrendChart periods={data.periods} />
+                                <PaymentTrendChart dailyFrequency={data.dailyPaymentFrequency} />
                             </div>
                         </div>
 

@@ -200,6 +200,18 @@ export interface WaterUsageInsightDTO {
     anomalies: WaterUsageAnomalyDTO[];
 }
 
+export interface DailyPaymentFrequencyDTO {
+    day: number;
+    count: number;
+    amount: number;
+}
+
+export interface MonthlyDailyPaymentFrequencyDTO {
+    month: string;
+    monthLabel: string;
+    days: DailyPaymentFrequencyDTO[];
+}
+
 export interface DashboardStatsDTO {
     totalCustomers: number;
     totalRevenue: number;
@@ -208,6 +220,10 @@ export interface DashboardStatsDTO {
     pendingProofs?: PendingProofsSummaryDTO;
     topDelinquents?: DelinquentCustomerDTO[];
     waterUsageInsight?: WaterUsageInsightDTO | null;
+    dailyPaymentFrequency?: {
+        all: DailyPaymentFrequencyDTO[];
+        byMonth: MonthlyDailyPaymentFrequencyDTO[];
+    };
 }
 
 export interface PeriodBillDetailDTO {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Check, CheckCircle2, Copy, ExternalLink, Wallet } from 'lucide-react';
+import { AlertCircle, Check, CheckCircle2, Copy, ExternalLink, Wallet } from 'lucide-react';
 import { formatCurrency } from '@/lib/formatCurrency';
 import { paymentProofClient, type CustomerPaymentProofStatus } from '@/services/client/payment-proof.client';
 import { SkeletonOnlinePaymentStatus } from '@/components/ui/Skeleton';
@@ -20,6 +20,8 @@ interface OnlinePaymentSectionProps {
     totalAmount: number;
     settings: Record<string, string>;
     embedded?: boolean;
+    idPrefix?: string;
+    onProofStatusChange?: (status: CustomerPaymentProofStatus['status'] | null) => void;
 }
 
 export default function OnlinePaymentSection({
@@ -27,14 +29,28 @@ export default function OnlinePaymentSection({
     customerName,
     customerNumber,
     defaultPhone,
+    totalAmount,
     settings,
     embedded = false,
+    idPrefix = '',
+    onProofStatusChange,
 }: OnlinePaymentSectionProps) {
+    const roundedTotal = Math.max(0, Math.round(totalAmount));
     const [phone, setPhone] = useState(defaultPhone || '');
-    const [amount, setAmount] = useState('');
+    const [amount, setAmount] = useState(() => {
+        const cached = proofStatusCache.get(customerId);
+        if (cached?.data?.status === 'PENDING') {
+            return String(cached.data.amount);
+        }
+        return roundedTotal > 0 ? String(roundedTotal) : '';
+    });
     const [note, setNote] = useState('');
     const [proof, setProof] = useState<File | null>(null);
     const [submitting, setSubmitting] = useState(false);
+    const [rejectionReason, setRejectionReason] = useState<string | null>(() => {
+        const cached = proofStatusCache.get(customerId);
+        return cached?.data?.status === 'REJECTED' ? cached.data.rejectionReason : null;
+    });
     const [result, setResult] = useState<{ id: string; phone: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; message: string } | null>(() => {
         const cached = proofStatusCache.get(customerId);
         if (cached?.data?.status === 'PENDING') {
@@ -58,6 +74,7 @@ export default function OnlinePaymentSection({
         let active = true;
         const cachedEntry = proofStatusCache.get(customerId);
         if (cachedEntry && Date.now() - cachedEntry.timestamp < CACHE_TTL) {
+            onProofStatusChange?.(cachedEntry.data?.status ?? null);
             setCheckingStatus(false);
             return;
         }
@@ -66,13 +83,16 @@ export default function OnlinePaymentSection({
             .then((latest) => {
                 if (!active) return;
                 proofStatusCache.set(customerId, { data: latest, timestamp: Date.now() });
+                onProofStatusChange?.(latest?.status ?? null);
                 if (!latest) {
                     setResult(null);
+                    setRejectionReason(null);
                     return;
                 }
                 if (latest.status === 'PENDING') {
                     setAmount(String(latest.amount));
                     setPhone(latest.phone);
+                    setRejectionReason(null);
                     setResult({
                         id: latest.id,
                         phone: latest.phone,
@@ -81,6 +101,7 @@ export default function OnlinePaymentSection({
                     });
                 } else if (latest.status === 'APPROVED') {
                     setPhone(latest.phone);
+                    setRejectionReason(null);
                     setResult({
                         id: latest.id,
                         phone: latest.phone,
@@ -89,6 +110,7 @@ export default function OnlinePaymentSection({
                     });
                 } else {
                     setResult(null);
+                    setRejectionReason(latest.rejectionReason || 'Bukti sebelumnya ditolak admin. Silakan unggah ulang bukti yang sesuai.');
                 }
             })
             .catch(() => {
@@ -100,7 +122,7 @@ export default function OnlinePaymentSection({
         return () => {
             active = false;
         };
-    }, [customerId]);
+    }, [customerId, onProofStatusChange]);
 
     const formattedAmount = amount ? formatCurrency(Number(amount)) : '';
 
@@ -155,7 +177,7 @@ export default function OnlinePaymentSection({
             proofStatusCache.set(customerId, {
                 data: {
                     id: response.data.id,
-                    phone,
+                    phone: trimmedPhone,
                     amount: numericAmount,
                     status: 'PENDING',
                     rejectionReason: null,
@@ -163,7 +185,9 @@ export default function OnlinePaymentSection({
                 },
                 timestamp: Date.now(),
             });
-            setResult({ id: response.data.id, phone, status: 'PENDING', message: response.message });
+            onProofStatusChange?.('PENDING');
+            setRejectionReason(null);
+            setResult({ id: response.data.id, phone: trimmedPhone, status: 'PENDING', message: response.message });
             setProof(null);
         } catch (submitError) {
             setError(submitError instanceof Error ? submitError.message : 'Gagal mengirim bukti pembayaran');
@@ -227,9 +251,12 @@ export default function OnlinePaymentSection({
                 <SkeletonOnlinePaymentStatus />
             ) : result?.status === 'PENDING' ? (
                 <div className="space-y-3">
-                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700 flex gap-2">
-                        <CheckCircle2 className="w-5 h-5 shrink-0" />
-                        <span>{result.message}</span>
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 flex gap-2.5">
+                        <CheckCircle2 className="w-5 h-5 shrink-0 text-amber-600 mt-0.5" />
+                        <div className="space-y-0.5">
+                            <p className="font-semibold">Menunggu Konfirmasi Admin</p>
+                            <p className="text-xs text-amber-700">{result.message}</p>
+                        </div>
                     </div>
                     {whatsappUrl ? (
                         <a
@@ -248,13 +275,26 @@ export default function OnlinePaymentSection({
                 </div>
             ) : (
                 <form onSubmit={handleSubmit} className="space-y-3">
+                    {rejectionReason && (
+                        <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 flex gap-2">
+                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                            <div>
+                                <p className="font-semibold">Pengajuan sebelumnya ditolak</p>
+                                <p className="mt-0.5">{rejectionReason}</p>
+                            </div>
+                        </div>
+                    )}
+
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
-                            <label htmlFor="online-payment-phone" className="text-xs font-semibold text-neutral-600 block mb-1">
-                                Nomor Telepon
+                            <label htmlFor={`${idPrefix}online-payment-phone`} className="text-xs font-semibold text-neutral-600 block mb-1">
+                                Nomor WhatsApp
                             </label>
                             <input
-                                id="online-payment-phone"
+                                id={`${idPrefix}online-payment-phone`}
+                                type="tel"
+                                inputMode="tel"
+                                placeholder="08xxxxxxxxxx"
                                 value={phone}
                                 onChange={(event) => setPhone(event.target.value)}
                                 required
@@ -262,24 +302,35 @@ export default function OnlinePaymentSection({
                             />
                         </div>
                         <div>
-                            <label htmlFor="online-payment-amount" className="text-xs font-semibold text-neutral-600 block mb-1">
-                                Nominal Transfer
-                            </label>
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                                <label htmlFor={`${idPrefix}online-payment-amount`} className="text-xs font-semibold text-neutral-600">
+                                    Nominal Transfer
+                                </label>
+                                {roundedTotal > 0 && Number(amount) !== roundedTotal && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setAmount(String(roundedTotal))}
+                                        className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 hover:underline"
+                                    >
+                                        Sesuai tagihan
+                                    </button>
+                                )}
+                            </div>
                             <input
-                                id="online-payment-amount"
+                                id={`${idPrefix}online-payment-amount`}
                                 type="text"
                                 inputMode="numeric"
                                 placeholder="Contoh: 50.000"
                                 value={formattedAmount}
                                 onChange={(event) => handleAmountChange(event.target.value)}
                                 required
-                                className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-sm focus:border-blue-500 focus:outline-none"
+                                className="w-full px-3 py-2 rounded-lg border border-neutral-200 text-sm font-semibold focus:border-blue-500 focus:outline-none"
                             />
                         </div>
                     </div>
 
                     <FileUpload
-                        id="online-payment-proof"
+                        id={`${idPrefix}online-payment-proof`}
                         label="Bukti Pembayaran"
                         file={proof}
                         onFileSelect={setProof}
@@ -291,11 +342,11 @@ export default function OnlinePaymentSection({
                     />
 
                     <div>
-                        <label htmlFor="online-payment-note" className="text-xs font-semibold text-neutral-600 block mb-1">
+                        <label htmlFor={`${idPrefix}online-payment-note`} className="text-xs font-semibold text-neutral-600 block mb-1">
                             Catatan (opsional)
                         </label>
                         <input
-                            id="online-payment-note"
+                            id={`${idPrefix}online-payment-note`}
                             value={note}
                             onChange={(event) => setNote(event.target.value)}
                             placeholder="Keterangan singkat jika ada"

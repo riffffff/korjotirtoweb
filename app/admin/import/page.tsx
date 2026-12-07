@@ -94,7 +94,7 @@ export default function ImportPage() {
     const importLoading = (
         <AppLayout>
             <PageHeader title="Import Tagihan" actions={<DashboardNavigationButton />} />
-            <main className="max-w-7xl mx-auto px-4 md:px-6 py-5 md:py-6 space-y-4">
+            <main className="w-full px-4 md:px-6 py-5 md:py-6 space-y-4">
                 <LoadingState variant="skeleton-import" />
             </main>
         </AppLayout>
@@ -106,7 +106,7 @@ export default function ImportPage() {
         <AppLayout>
             <PageHeader title="Import Tagihan" actions={<DashboardNavigationButton />} />
 
-            <main className="max-w-7xl mx-auto px-4 md:px-6 py-5 md:py-6 space-y-4">
+            <main className="w-full px-4 md:px-6 py-5 md:py-6 space-y-4">
                 {/* Main Minimalist Card */}
                 <div className="bg-white rounded-2xl border border-neutral-200 p-5 md:p-6 space-y-5">
                     <div className="grid grid-cols-1 md:grid-cols-12 gap-5">

@@ -1,7 +1,9 @@
 import prisma from '@/lib/prisma';
 import type {
+    DailyPaymentFrequencyDTO,
     DashboardStatsDTO,
     DelinquentCustomerDTO,
+    MonthlyDailyPaymentFrequencyDTO,
     PendingProofsSummaryDTO,
     WaterUsageAnomalyDTO,
     WaterUsageInsightDTO,
@@ -12,6 +14,21 @@ const MONTH_NAMES = [
     'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
 ];
 
+const JAKARTA_DATE_FORMATTER = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+});
+
+function createEmptyDays(): DailyPaymentFrequencyDTO[] {
+    return Array.from({ length: 31 }, (_, i) => ({
+        day: i + 1,
+        count: 0,
+        amount: 0,
+    }));
+}
+
 export async function getDashboardStats(): Promise<DashboardStatsDTO> {
     const [
         totalCustomers,
@@ -20,6 +37,7 @@ export async function getDashboardStats(): Promise<DashboardStatsDTO> {
         periods,
         pendingProofsResult,
         unpaidBills,
+        allPayments,
     ] = await Promise.all([
         prisma.customer.count({ where: { deletedAt: null } }),
         prisma.payment.aggregate({
@@ -61,6 +79,10 @@ export async function getDashboardStats(): Promise<DashboardStatsDTO> {
                     },
                 },
             },
+        }),
+        prisma.payment.findMany({
+            where: { deletedAt: null, customer: { deletedAt: null } },
+            select: { amount: true, createdAt: true },
         }),
     ]);
 
@@ -258,6 +280,40 @@ export async function getDashboardStats(): Promise<DashboardStatsDTO> {
         };
     }
 
+    const allDays = createEmptyDays();
+    const byMonthMap = new Map<string, DailyPaymentFrequencyDTO[]>();
+    for (const payment of allPayments) {
+        const jakartaDate = JAKARTA_DATE_FORMATTER.format(payment.createdAt); // YYYY-MM-DD
+        const [yearStr, monthStr, dayStr] = jakartaDate.split('-');
+        const dayIndex = Number(dayStr) - 1;
+        if (dayIndex < 0 || dayIndex >= 31) continue;
+
+        const amount = Number(payment.amount);
+        allDays[dayIndex].count += 1;
+        allDays[dayIndex].amount += amount;
+
+        const monthKey = `${yearStr}-${monthStr}`;
+        let monthDays = byMonthMap.get(monthKey);
+        if (!monthDays) {
+            monthDays = createEmptyDays();
+            byMonthMap.set(monthKey, monthDays);
+        }
+        monthDays[dayIndex].count += 1;
+        monthDays[dayIndex].amount += amount;
+    }
+
+    const byMonth: MonthlyDailyPaymentFrequencyDTO[] = Array.from(byMonthMap.entries())
+        .sort(([a], [b]) => b.localeCompare(a))
+        .slice(0, 12)
+        .map(([monthKey, days]) => {
+            const [year, month] = monthKey.split('-');
+            return {
+                month: monthKey,
+                monthLabel: `${MONTH_NAMES[Number(month) - 1] ?? month} ${year}`,
+                days,
+            };
+        });
+
     return {
         totalCustomers,
         totalRevenue: Number(revenueResult._sum.amount ?? 0),
@@ -266,5 +322,9 @@ export async function getDashboardStats(): Promise<DashboardStatsDTO> {
         pendingProofs,
         topDelinquents,
         waterUsageInsight,
+        dailyPaymentFrequency: {
+            all: allDays,
+            byMonth,
+        },
     };
 }

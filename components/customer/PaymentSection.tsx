@@ -7,7 +7,7 @@ import PasswordConfirm from '@/components/ui/PasswordConfirm';
 type PaymentSectionProps = {
     totalAmount: number;
     customerBalance?: number; // Customer's saved balance (deposit)
-    onPay?: (amountPaid: number, saveToBalance: number, balanceUsed: number) => void;
+    onPay?: (amountPaid: number, saveToBalance: number, balanceUsed: number) => void | Promise<void>;
     embedded?: boolean;
 }
 
@@ -20,15 +20,15 @@ export default function PaymentSection({
     const [amountPaid, setAmountPaid] = useState<string>('');
     const [saveToBalance, setSaveToBalance] = useState<string>('');
     const [useBalance, setUseBalance] = useState(false);
-    const [showResult, setShowResult] = useState(false);
     const [showPasswordConfirm, setShowPasswordConfirm] = useState(false);
     const [isPaying, setIsPaying] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
 
     const paidValue = parseInt(amountPaid.replace(/\D/g, '')) || 0;
     const saveValue = parseInt(saveToBalance.replace(/\D/g, '')) || 0;
-    
+
     const usableDeposit = useBalance ? Math.min(customerBalance, totalAmount) : 0;
+    const remainingToPay = Math.max(0, Math.round(totalAmount - usableDeposit));
     const effectivePaid = paidValue + usableDeposit;
     const difference = effectivePaid - totalAmount;
     const isEnough = effectivePaid >= totalAmount;
@@ -38,7 +38,11 @@ export default function PaymentSection({
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const value = e.target.value.replace(/\D/g, '');
         setAmountPaid(value);
-        setShowResult(false);
+        setSaveToBalance('');
+    };
+
+    const handleSelectQuickCash = (amount: number) => {
+        setAmountPaid(String(amount));
         setSaveToBalance('');
     };
 
@@ -68,18 +72,33 @@ export default function PaymentSection({
         }
     };
 
-    const handlePayConfirmed = () => {
+    const handlePayConfirmed = async () => {
         setShowPasswordConfirm(false);
         setIsPaying(true);
-        setShowResult(true);
-        onPay?.(paidValue, saveValue, usableDeposit);
-        setIsPaying(false);
+        try {
+            await onPay?.(paidValue, saveValue, usableDeposit);
+            setAmountPaid('');
+            setSaveToBalance('');
+            setUseBalance(false);
+        } finally {
+            setIsPaying(false);
+        }
     };
+
+    const quickCashOptions = (() => {
+        if (remainingToPay <= 0) return [];
+        const candidates = [
+            Math.ceil(remainingToPay / 10000) * 10000,
+            Math.ceil(remainingToPay / 50000) * 50000,
+            Math.ceil(remainingToPay / 100000) * 100000,
+        ].filter((val) => val > remainingToPay);
+        return Array.from(new Set(candidates)).slice(0, 2);
+    })();
 
     const quickSaveAmounts = [100, 200, 300, 500, 1000].filter(amt => amt <= change);
 
     return (
-        <div className={embedded ? 'space-y-4' : 'bg-gradient-to-br from-blue-50 to-indigo-50 border-2 border-blue-200 rounded-xl p-4 space-y-4 shadow-sm'}>
+        <div className={embedded ? 'space-y-4' : 'bg-linear-to-br from-blue-50 to-indigo-50 border-2 border-blue-200 rounded-xl p-4 space-y-4 shadow-sm'}>
             {!embedded && <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center">
                     <Wallet className="w-4 h-4 text-white" />
@@ -96,6 +115,7 @@ export default function PaymentSection({
                             <p className="text-xs text-cyan-600">{formatCurrency(customerBalance)} tersedia</p>
                         </div>
                         <button
+                            type="button"
                             onClick={() => setUseBalance(!useBalance)}
                             className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
                                 useBalance ? 'bg-cyan-500' : 'bg-neutral-300'
@@ -110,7 +130,7 @@ export default function PaymentSection({
                     </div>
                     {useBalance && (
                         <p className="text-xs text-cyan-600 mt-2 pt-2 border-t border-cyan-200">
-                            ✓ Saldo {formatCurrency(customerBalance)} akan digunakan
+                            ✓ Saldo {formatCurrency(usableDeposit)} akan digunakan
                         </p>
                     )}
                 </div>
@@ -118,9 +138,14 @@ export default function PaymentSection({
 
             {/* Input */}
             <div>
-                <label className="text-xs font-semibold text-neutral-600 block mb-1">
-                    {useBalance ? 'Tambahan Uang Cash' : 'Jumlah Uang'}
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-semibold text-neutral-600">
+                        {useBalance ? 'Tambahan Uang Cash' : 'Jumlah Uang'}
+                    </label>
+                    <span className="text-[11px] text-neutral-400">
+                        Tagihan: {formatCurrency(remainingToPay)}
+                    </span>
+                </div>
                 <input
                     ref={inputRef}
                     type="text"
@@ -131,8 +156,40 @@ export default function PaymentSection({
                     placeholder="0"
                     className="w-full px-3 py-3 text-xl font-bold border-2 border-blue-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-center bg-white"
                 />
+
+                {/* Quick nominal chips */}
+                {remainingToPay > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mt-2">
+                        <button
+                            type="button"
+                            onClick={() => handleSelectQuickCash(remainingToPay)}
+                            className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${
+                                paidValue === remainingToPay
+                                    ? 'bg-blue-600 text-white border-blue-600'
+                                    : 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
+                            }`}
+                        >
+                            Uang Pas ({formatCurrency(remainingToPay)})
+                        </button>
+                        {quickCashOptions.map((amt) => (
+                            <button
+                                key={amt}
+                                type="button"
+                                onClick={() => handleSelectQuickCash(amt)}
+                                className={`px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors ${
+                                    paidValue === amt
+                                        ? 'bg-blue-600 text-white border-blue-600'
+                                        : 'bg-neutral-50 text-neutral-700 border-neutral-200 hover:bg-neutral-100'
+                                }`}
+                            >
+                                {formatCurrency(amt)}
+                            </button>
+                        ))}
+                    </div>
+                )}
+
                 {useBalance && paidValue > 0 && (
-                    <p className="text-xs text-blue-600 text-center mt-1">
+                    <p className="text-xs text-blue-600 text-center mt-1.5">
                         Total: {formatCurrency(effectivePaid)} (Saldo + Cash)
                     </p>
                 )}
@@ -140,12 +197,12 @@ export default function PaymentSection({
 
             {/* Save to Balance - only show if there's change */}
             {isEnough && change > 0 && (
-                <div className="bg-emerald-50 rounded-lg p-3 space-y-2">
+                <div className="bg-emerald-50 rounded-lg p-3 space-y-2 border border-emerald-100">
                     <div className="flex justify-between items-center">
                         <span className="text-sm text-emerald-700">Kembalian Total</span>
                         <span className="font-bold text-emerald-700">{formatCurrency(change)}</span>
                     </div>
-                    
+
                     <div>
                         <label className="text-xs font-semibold text-neutral-600 block mb-1">Simpan ke Saldo</label>
                         <input
@@ -163,6 +220,7 @@ export default function PaymentSection({
                             {quickSaveAmounts.map(amt => (
                                 <button
                                     key={amt}
+                                    type="button"
                                     onClick={() => handleQuickSave(amt)}
                                     className={`px-2 py-1 text-xs rounded-md transition ${
                                         saveValue === amt
@@ -185,27 +243,21 @@ export default function PaymentSection({
                 </div>
             )}
 
-            {/* Result */}
-            {showResult && effectivePaid > 0 && (
-                <div className={`py-3 rounded-md text-center ${isEnough ? 'bg-green-50' : 'bg-orange-50'}`}>
-                    <p className={`text-xs mb-1 ${isEnough ? 'text-green-600' : 'text-orange-600'}`}>
-                        {!isEnough ? 'Sisa Tagihan' : saveValue > 0 ? 'Kembalian Cash' : change === 0 ? '✓ Status' : 'Kembalian'}
+            {/* Live payment preview */}
+            {effectivePaid > 0 && (!isEnough || change === 0) && (
+                <div className={`py-2.5 px-3 rounded-xl text-center border ${isEnough ? 'bg-green-50 border-green-200' : 'bg-orange-50 border-orange-200'}`}>
+                    <p className={`text-xs ${isEnough ? 'text-green-600' : 'text-orange-600'}`}>
+                        {!isEnough ? 'Sisa Tagihan Setelah Bayar' : 'Status Pembayaran'}
                     </p>
-                    <p className={`text-xl font-bold ${isEnough ? 'text-green-700' : 'text-orange-700'}`}>
-                        {!isEnough ? formatCurrency(Math.abs(difference)) : 
-                         change === 0 ? 'LUNAS' : 
-                         formatCurrency(cashChange)}
+                    <p className={`text-base font-bold ${isEnough ? 'text-green-700' : 'text-orange-700'}`}>
+                        {!isEnough ? formatCurrency(Math.abs(difference)) : '✓ LUNAS (Uang Pas)'}
                     </p>
-                    {saveValue > 0 && (
-                        <p className="text-xs text-emerald-600 mt-1">
-                            +{formatCurrency(saveValue)} disimpan ke saldo
-                        </p>
-                    )}
                 </div>
             )}
 
             {/* Pay Button */}
             <button
+                type="button"
                 onClick={handlePayClick}
                 disabled={effectivePaid === 0 || isPaying}
                 className={`w-full py-3 rounded-xl font-semibold text-white transition ${effectivePaid > 0 && !isPaying

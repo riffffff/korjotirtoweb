@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect, createContext, useContext } from 'react';
+import { useAuth } from '@/hooks/useAuth';
 import Sidebar from './Sidebar';
 import MobileAdminNavigation from './MobileAdminNavigation';
 
@@ -23,6 +24,7 @@ interface SidebarProviderProps {
 
 // This component should be placed in root layout.tsx so sidebar doesn't remount
 export function SidebarProvider({ children }: SidebarProviderProps) {
+    const { isAdmin } = useAuth();
     const [isCollapsed, setIsCollapsed] = useState(true);
     const [isHydrated, setIsHydrated] = useState(false);
 
@@ -53,8 +55,8 @@ export function SidebarProvider({ children }: SidebarProviderProps) {
     return (
         <SidebarContext.Provider value={{ isCollapsed, toggleSidebar }}>
             <div className="min-h-screen bg-neutral-50">
-                <Sidebar isCollapsed={isCollapsed} onToggle={toggleSidebar} />
-                <div className={`md:transition-[padding-left] md:duration-300 ${isCollapsed ? 'md:pl-16' : 'md:pl-64'}`}>
+                {isAdmin && <Sidebar isCollapsed={isCollapsed} onToggle={toggleSidebar} />}
+                <div className={isAdmin ? `md:transition-[padding-left] md:duration-300 ${isCollapsed ? 'md:pl-16' : 'md:pl-64'}` : ''}>
                     <div className="pb-24 md:pb-0">{children}</div>
                 </div>
                 <MobileAdminNavigation />

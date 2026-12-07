@@ -17,7 +17,10 @@ export default function MobileAdminNavigation() {
     const pathname = usePathname();
     const { isAdmin } = useAuth();
 
-    if (!isAdmin || pathname === '/login') return null;
+    const isCustomerDetailPage =
+        pathname.startsWith('/customerNumber/') || pathname.startsWith('/customers/');
+
+    if (!isAdmin || pathname === '/login' || isCustomerDetailPage) return null;
 
     return (
         <nav className="fixed inset-x-3 bottom-3 z-30 rounded-2xl border border-slate-200 bg-white/95 p-2 shadow-lg backdrop-blur md:hidden" aria-label="Navigasi admin">

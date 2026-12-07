@@ -149,7 +149,7 @@ export default function PaymentProofsPage() {
         return (
             <AppLayout>
                 <PageHeader title="Pengajuan Pembayaran" subtitle="Verifikasi bukti pembayaran online" actions={<DashboardNavigationButton />} />
-                <main className="max-w-7xl mx-auto px-4 md:px-6 py-5 space-y-4">
+                <main className="w-full px-4 md:px-6 py-5 space-y-4">
                     <LoadingState variant="skeleton-payment-proofs" />
                 </main>
             </AppLayout>
@@ -159,7 +159,7 @@ export default function PaymentProofsPage() {
     return (
         <AppLayout>
             <PageHeader title="Pengajuan Pembayaran" subtitle="Verifikasi bukti pembayaran online" actions={<DashboardNavigationButton />} />
-            <main className="max-w-7xl mx-auto px-4 md:px-6 py-5 space-y-4">
+            <main className="w-full px-4 md:px-6 py-5 space-y-4">
                 <div className="flex gap-2 overflow-x-auto">
                     {['PENDING', 'APPROVED', 'REJECTED'].map((value) => (
                         <button
