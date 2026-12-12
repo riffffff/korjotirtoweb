@@ -51,12 +51,11 @@ export default function OnlinePaymentSection({
         const cached = proofStatusCache.get(customerId);
         return cached?.data?.status === 'REJECTED' ? cached.data.rejectionReason : null;
     });
-    const [result, setResult] = useState<{ id: string; phone: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; message: string } | null>(() => {
+    const [result, setResult] = useState<{ id: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; message: string } | null>(() => {
         const cached = proofStatusCache.get(customerId);
         if (cached?.data?.status === 'PENDING') {
             return {
                 id: cached.data.id,
-                phone: cached.data.phone,
                 status: cached.data.status,
                 message: 'Bukti pembayaran sedang menunggu konfirmasi admin.',
             };
@@ -91,20 +90,16 @@ export default function OnlinePaymentSection({
                 }
                 if (latest.status === 'PENDING') {
                     setAmount(String(latest.amount));
-                    setPhone(latest.phone);
                     setRejectionReason(null);
                     setResult({
                         id: latest.id,
-                        phone: latest.phone,
                         status: latest.status,
                         message: 'Bukti pembayaran sedang menunggu konfirmasi admin.',
                     });
                 } else if (latest.status === 'APPROVED') {
-                    setPhone(latest.phone);
                     setRejectionReason(null);
                     setResult({
                         id: latest.id,
-                        phone: latest.phone,
                         status: latest.status,
                         message: 'Pembayaran telah dikonfirmasi admin.',
                     });
@@ -177,7 +172,6 @@ export default function OnlinePaymentSection({
             proofStatusCache.set(customerId, {
                 data: {
                     id: response.data.id,
-                    phone: trimmedPhone,
                     amount: numericAmount,
                     status: 'PENDING',
                     rejectionReason: null,
@@ -187,7 +181,7 @@ export default function OnlinePaymentSection({
             });
             onProofStatusChange?.('PENDING');
             setRejectionReason(null);
-            setResult({ id: response.data.id, phone: trimmedPhone, status: 'PENDING', message: response.message });
+            setResult({ id: response.data.id, status: 'PENDING', message: response.message });
             setProof(null);
         } catch (submitError) {
             setError(submitError instanceof Error ? submitError.message : 'Gagal mengirim bukti pembayaran');

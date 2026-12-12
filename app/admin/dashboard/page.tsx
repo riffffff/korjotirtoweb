@@ -9,7 +9,9 @@ import { billClient } from '@/services/client/bill.client';
 import RingChart from '@/components/dashboard/RingChart';
 import PaymentTrendChart from '@/components/dashboard/PaymentTrendChart';
 import DashboardInsights, { PendingProofsAlert } from '@/components/dashboard/DashboardInsights';
-import { ChevronRight, Loader2, Settings, Upload, Users, Wallet } from 'lucide-react';
+import MonthYearPicker from '@/components/ui/MonthYearPicker';
+import SelectDropdown from '@/components/ui/SelectDropdown';
+import { Calendar, ChevronRight, Loader2, Settings, Upload, Users, Wallet } from 'lucide-react';
 import { formatCurrency } from '@/lib/formatCurrency';
 import PageHeader from '@/components/layout/PageHeader';
 import AppLayout from '@/components/layout/AppLayout';
@@ -126,18 +128,18 @@ export default function AdminDashboard() {
                             {/* Ring Chart Card - Per Period */}
                             <div className="bg-white rounded-xl p-2.5 md:p-4 border border-neutral-200">
                                 <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2 mb-3 md:mb-4">
-                                    <h3 className="text-sm md:text-sm font-medium text-neutral-600">Per Periode</h3>
-                                    <select
+                                    <h3 className="text-sm font-medium text-neutral-600">Per Periode</h3>
+                                    <MonthYearPicker
                                         value={selectedPeriod}
-                                        onChange={(e) => setSelectedPeriod(e.target.value)}
-                                        className="w-full md:w-auto min-h-10 px-2 py-2 bg-neutral-100 border-0 rounded-lg text-sm md:text-xs font-medium text-neutral-700 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                                    >
-                                        {data.periods.map((p) => (
-                                            <option key={p.period} value={p.period}>
-                                                {p.periodLabel}
-                                            </option>
-                                        ))}
-                                    </select>
+                                        options={data.periods.map((p) => ({
+                                            value: p.period,
+                                            label: p.periodLabel,
+                                        }))}
+                                        onChange={setSelectedPeriod}
+                                        ariaLabel="Pilih periode statistik"
+                                        fullWidthMobile
+                                        popoverAlign="left-mobile-right-md"
+                                    />
                                 </div>
                                 <div className="flex flex-col items-center">
                                     <RingChart percentage={paymentRate} size={100} strokeWidth={8} />
@@ -158,9 +160,10 @@ export default function AdminDashboard() {
                             {/* Ring Chart Card - All Periods */}
                             <div className="bg-white rounded-xl p-2.5 md:p-4 border border-neutral-200">
                                 <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2 mb-3 md:mb-4">
-                                    <h3 className="text-sm md:text-sm font-medium text-neutral-600">Semua Periode</h3>
-                                    <div className="w-full md:w-auto min-h-10 px-2 py-2 bg-neutral-100 rounded-lg flex items-center text-sm md:text-xs font-medium text-neutral-500">
-                                        Semua bulan
+                                    <h3 className="text-sm font-medium text-neutral-600">Semua Periode</h3>
+                                    <div className="w-full md:w-auto inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-xs font-medium text-neutral-500">
+                                        <Calendar className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                                        <span className="truncate whitespace-nowrap">Semua bulan</span>
                                     </div>
                                 </div>
                                 <div className="flex flex-col items-center">
@@ -219,30 +222,27 @@ export default function AdminDashboard() {
                         </div>
 
                         {/* Period History */}
-                        <div 
-                            className="rounded-3xl overflow-hidden bg-white shadow-sm"
-                            style={{ 
-                                border: '1px solid #e2e8f0'
-                            }}
-                        >
-                            <div className="px-4 md:px-6 py-4 md:py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div className="rounded-2xl bg-white border border-neutral-200 shadow-xs">
+                            <div className="px-4 md:px-6 py-4 md:py-5 border-b border-neutral-100 flex items-center justify-between gap-3">
                                 <h2 className="text-base md:text-lg font-bold text-slate-800">
                                     Riwayat per Bulan
                                 </h2>
-                                <select
+                                <SelectDropdown
                                     value={historyRange}
-                                    onChange={(event) => setHistoryRange(event.target.value as typeof historyRange)}
-                                    className="w-full sm:w-auto min-h-10 px-3 py-2 bg-neutral-100 border-0 rounded-lg text-sm md:text-xs font-medium text-neutral-700 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                                    aria-label="Rentang riwayat pembayaran"
-                                >
-                                    <option value="3">3 bulan terakhir</option>
-                                    <option value="6">6 bulan terakhir</option>
-                                    <option value="12">12 bulan terakhir</option>
-                                    <option value="all">Semua periode</option>
-                                </select>
+                                    onChange={setHistoryRange}
+                                    options={[
+                                        { value: '3', label: '3 bulan terakhir' },
+                                        { value: '6', label: '6 bulan terakhir' },
+                                        { value: '12', label: '12 bulan terakhir' },
+                                        { value: 'all', label: 'Semua periode' },
+                                    ]}
+                                    icon={<Calendar className="w-3.5 h-3.5 text-neutral-400 shrink-0" />}
+                                    ariaLabel="Rentang riwayat pembayaran"
+                                    popoverAlign="right"
+                                />
                             </div>
 
-                            <div className="divide-y divide-slate-100">
+                            <div className="divide-y divide-slate-100 rounded-b-2xl overflow-hidden">
                                 {(historyRange === 'all'
                                     ? data.periods
                                     : data.periods.slice(0, Number(historyRange))

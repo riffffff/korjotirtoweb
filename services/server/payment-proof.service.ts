@@ -38,6 +38,13 @@ export async function getLatestPaymentProofForCustomer(customerId: string) {
     const proof = await prisma.paymentProof.findFirst({
         where: { customerId },
         orderBy: { createdAt: 'desc' },
+        select: {
+            id: true,
+            amount: true,
+            status: true,
+            rejectionReason: true,
+            createdAt: true,
+        },
     });
 
     return proof ? { ...proof, amount: Number(proof.amount) } : null;

@@ -304,7 +304,6 @@ export async function getDashboardStats(): Promise<DashboardStatsDTO> {
 
     const byMonth: MonthlyDailyPaymentFrequencyDTO[] = Array.from(byMonthMap.entries())
         .sort(([a], [b]) => b.localeCompare(a))
-        .slice(0, 12)
         .map(([monthKey, days]) => {
             const [year, month] = monthKey.split('-');
             return {

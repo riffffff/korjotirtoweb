@@ -26,7 +26,6 @@ export interface PaymentProof {
 
 export interface CustomerPaymentProofStatus {
     id: string;
-    phone: string;
     amount: number;
     status: PaymentProof['status'];
     rejectionReason: string | null;

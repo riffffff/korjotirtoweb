@@ -10,10 +10,11 @@ type RouteParams = {
 
 /**
  * GET /api/bills/period/:period
- * Get bill details for a specific period grouped by payment status
+ * Get bill details for a specific period grouped by payment status (admin only)
  */
-export async function GET(_request: NextRequest, { params }: RouteParams) {
+export async function GET(request: NextRequest, { params }: RouteParams) {
     try {
+        requireAdmin(request);
         const { period } = await params;
 
         if (!/^\d{4}-\d{2}$/.test(period)) {
@@ -34,6 +35,12 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
             },
         });
     } catch (error) {
+        if (error instanceof AuthError) {
+            return NextResponse.json(
+                { success: false, error: error.message },
+                { status: error.status }
+            );
+        }
         console.error('Error getting bills by period:', error);
         return NextResponse.json(
             { success: false, error: 'Failed to get bills by period' },
