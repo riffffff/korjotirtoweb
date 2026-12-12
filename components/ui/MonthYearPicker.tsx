@@ -10,17 +10,34 @@ export interface MonthYearOption {
 
 interface MonthYearPickerProps {
     value: string;
-    options: MonthYearOption[];
+    options?: MonthYearOption[];
     onChange: (value: string) => void;
     allowAll?: boolean;
     allLabel?: string;
     placeholder?: string;
     ariaLabel?: string;
+    disabled?: boolean;
+    fullWidth?: boolean;
     fullWidthMobile?: boolean;
+    size?: 'sm' | 'md';
     popoverAlign?: 'right' | 'left' | 'left-mobile-right-md';
 }
 
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const FULL_MONTHS = [
+    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+];
+const MIN_FREE_YEAR = 2020;
+const MAX_FREE_YEAR = 2035;
+
+function formatPeriodValue(period: string): string {
+    const match = /^(\d{4})-(\d{2})$/.exec(period.trim());
+    if (!match) return period;
+    const year = match[1];
+    const monthIndex = Number(match[2]) - 1;
+    return `${FULL_MONTHS[monthIndex] ?? match[2]} ${year}`;
+}
 
 export default function MonthYearPicker({
     value,
@@ -30,42 +47,66 @@ export default function MonthYearPicker({
     allLabel = 'Semua bulan',
     placeholder = 'Pilih periode',
     ariaLabel = 'Pilih periode bulan',
+    disabled = false,
+    fullWidth = false,
     fullWidthMobile = false,
+    size = 'sm',
     popoverAlign = 'right',
 }: MonthYearPickerProps) {
     const [isOpen, setIsOpen] = useState(false);
     const [viewedYear, setViewedYear] = useState<number | null>(null);
     const containerRef = useRef<HTMLDivElement>(null);
 
+    const isConstrained = options !== undefined;
+
     const optionMap = useMemo(() => {
         const map = new Map<string, MonthYearOption>();
-        for (const opt of options) {
+        for (const opt of options ?? []) {
             map.set(opt.value, opt);
         }
         return map;
     }, [options]);
 
     const availableYears = useMemo(() => {
+        if (!isConstrained) return [];
         const years = new Set<number>();
-        for (const opt of options) {
+        for (const opt of options ?? []) {
             const year = Number(opt.value.split('-')[0]);
             if (!Number.isNaN(year)) years.add(year);
         }
         return Array.from(years).sort((a, b) => a - b);
-    }, [options]);
+    }, [isConstrained, options]);
 
     const activeYear = useMemo(() => {
-        if (viewedYear !== null && availableYears.includes(viewedYear)) return viewedYear;
+        if (isConstrained) {
+            if (viewedYear !== null && availableYears.includes(viewedYear)) return viewedYear;
+            if (value && value !== 'all') {
+                const selectedYear = Number(value.split('-')[0]);
+                if (availableYears.includes(selectedYear)) return selectedYear;
+            }
+            return availableYears[availableYears.length - 1] ?? new Date().getFullYear();
+        }
+        if (viewedYear !== null) return Math.min(MAX_FREE_YEAR, Math.max(MIN_FREE_YEAR, viewedYear));
         if (value && value !== 'all') {
             const selectedYear = Number(value.split('-')[0]);
-            if (availableYears.includes(selectedYear)) return selectedYear;
+            if (!Number.isNaN(selectedYear)) {
+                return Math.min(MAX_FREE_YEAR, Math.max(MIN_FREE_YEAR, selectedYear));
+            }
         }
-        return availableYears[availableYears.length - 1] ?? new Date().getFullYear();
-    }, [viewedYear, availableYears, value]);
+        return new Date().getFullYear();
+    }, [isConstrained, viewedYear, availableYears, value]);
 
     const currentYearIndex = availableYears.indexOf(activeYear);
-    const hasPrevYear = currentYearIndex > 0;
-    const hasNextYear = currentYearIndex >= 0 && currentYearIndex < availableYears.length - 1;
+    const hasPrevYear = isConstrained ? currentYearIndex > 0 : activeYear > MIN_FREE_YEAR;
+    const hasNextYear = isConstrained
+        ? currentYearIndex >= 0 && currentYearIndex < availableYears.length - 1
+        : activeYear < MAX_FREE_YEAR;
+
+    useEffect(() => {
+        if (disabled) {
+            setIsOpen(false);
+        }
+    }, [disabled]);
 
     useEffect(() => {
         if (!isOpen) return;
@@ -93,18 +134,21 @@ export default function MonthYearPicker({
     const selectedLabel = useMemo(() => {
         if (allowAll && value === 'all') return allLabel;
         if (!value) return placeholder;
-        return optionMap.get(value)?.label ?? value;
+        return optionMap.get(value)?.label ?? formatPeriodValue(value);
     }, [allowAll, allLabel, optionMap, placeholder, value]);
 
     const handleToggle = () => {
+        if (disabled) return;
         setIsOpen((prev) => {
             const next = !prev;
             if (next) {
                 if (value && value !== 'all') {
                     const y = Number(value.split('-')[0]);
                     if (!Number.isNaN(y)) setViewedYear(y);
-                } else if (availableYears.length > 0) {
+                } else if (isConstrained && availableYears.length > 0) {
                     setViewedYear(availableYears[availableYears.length - 1]);
+                } else {
+                    setViewedYear(new Date().getFullYear());
                 }
             }
             return next;
@@ -123,28 +167,49 @@ export default function MonthYearPicker({
                 ? 'left-0 md:left-auto md:right-0'
                 : 'right-0';
 
+    const wrapperWidthClass = fullWidth
+        ? 'w-full'
+        : fullWidthMobile
+            ? 'w-full md:w-auto'
+            : 'shrink-0';
+
+    const buttonWidthClass = fullWidth
+        ? 'w-full justify-between'
+        : fullWidthMobile
+            ? 'w-full md:w-auto justify-between'
+            : '';
+
+    const buttonSizeClass =
+        size === 'md'
+            ? 'rounded-xl px-4 py-2.5 text-sm font-semibold'
+            : 'rounded-lg px-2.5 py-1.5 text-xs font-medium';
+
+    const iconSizeClass = size === 'md' ? 'w-4 h-4' : 'w-3.5 h-3.5';
+    const showCalendarGrid = !isConstrained || availableYears.length > 0;
+
     return (
-        <div ref={containerRef} className={`relative ${fullWidthMobile ? 'w-full md:w-auto' : 'shrink-0'}`}>
+        <div ref={containerRef} className={`relative ${wrapperWidthClass}`}>
             <button
                 type="button"
+                disabled={disabled}
                 onClick={handleToggle}
                 aria-haspopup="dialog"
                 aria-expanded={isOpen}
                 aria-label={ariaLabel}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                    fullWidthMobile ? 'w-full md:w-auto justify-between' : ''
-                } ${
-                    isOpen
-                        ? 'bg-white border-neutral-400 text-neutral-900'
-                        : 'bg-neutral-50 hover:bg-neutral-100 border-neutral-200 text-neutral-700'
+                className={`inline-flex items-center gap-2 border transition-colors ${buttonWidthClass} ${buttonSizeClass} ${
+                    disabled
+                        ? 'opacity-60 cursor-not-allowed bg-neutral-50 border-neutral-200 text-neutral-500'
+                        : isOpen
+                            ? 'bg-white border-blue-500 ring-2 ring-blue-500/20 text-neutral-900 cursor-pointer'
+                            : 'bg-neutral-50 hover:bg-neutral-100 border-neutral-200 text-neutral-800 cursor-pointer'
                 }`}
             >
-                <span className="inline-flex items-center gap-1.5 min-w-0">
-                    <Calendar className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                <span className="inline-flex items-center gap-2 min-w-0">
+                    <Calendar className={`${iconSizeClass} text-neutral-400 shrink-0`} />
                     <span className="truncate whitespace-nowrap">{selectedLabel}</span>
                 </span>
                 <ChevronDown
-                    className={`w-3.5 h-3.5 text-neutral-400 shrink-0 transition-transform duration-150 ${
+                    className={`${iconSizeClass} text-neutral-400 shrink-0 transition-transform duration-150 ${
                         isOpen ? 'rotate-180' : ''
                     }`}
                 />
@@ -154,7 +219,7 @@ export default function MonthYearPicker({
                 <div
                     role="dialog"
                     aria-label={ariaLabel}
-                    className={`absolute ${alignClass} top-full mt-1.5 z-30 w-60 rounded-xl bg-white border border-neutral-200 shadow-lg p-3 animate-fade-in`}
+                    className={`absolute ${alignClass} top-full mt-1.5 z-30 w-64 rounded-xl bg-white border border-neutral-200 shadow-lg p-3 animate-fade-in`}
                 >
                     {allowAll && (
                         <>
@@ -170,18 +235,23 @@ export default function MonthYearPicker({
                                 <span>{allLabel}</span>
                                 {value === 'all' && <Check className="w-3.5 h-3.5 text-blue-600" />}
                             </button>
-                            {availableYears.length > 0 && <div className="my-2.5 border-t border-neutral-100" />}
+                            {showCalendarGrid && <div className="my-2.5 border-t border-neutral-100" />}
                         </>
                     )}
 
-                    {availableYears.length > 0 ? (
+                    {showCalendarGrid ? (
                         <>
                             {/* Year Navigation */}
                             <div className="flex items-center justify-between mb-2 px-0.5">
                                 <button
                                     type="button"
                                     disabled={!hasPrevYear}
-                                    onClick={() => hasPrevYear && setViewedYear(availableYears[currentYearIndex - 1])}
+                                    onClick={() =>
+                                        hasPrevYear &&
+                                        setViewedYear(
+                                            isConstrained ? availableYears[currentYearIndex - 1] : activeYear - 1,
+                                        )
+                                    }
                                     aria-label="Tahun sebelumnya"
                                     className="p-1 rounded-md text-neutral-500 hover:text-neutral-800 hover:bg-neutral-100 disabled:opacity-25 disabled:pointer-events-none transition-colors cursor-pointer"
                                 >
@@ -193,7 +263,12 @@ export default function MonthYearPicker({
                                 <button
                                     type="button"
                                     disabled={!hasNextYear}
-                                    onClick={() => hasNextYear && setViewedYear(availableYears[currentYearIndex + 1])}
+                                    onClick={() =>
+                                        hasNextYear &&
+                                        setViewedYear(
+                                            isConstrained ? availableYears[currentYearIndex + 1] : activeYear + 1,
+                                        )
+                                    }
                                     aria-label="Tahun berikutnya"
                                     className="p-1 rounded-md text-neutral-500 hover:text-neutral-800 hover:bg-neutral-100 disabled:opacity-25 disabled:pointer-events-none transition-colors cursor-pointer"
                                 >
@@ -205,7 +280,7 @@ export default function MonthYearPicker({
                             <div className="grid grid-cols-3 gap-1">
                                 {SHORT_MONTHS.map((label, index) => {
                                     const monthKey = `${activeYear}-${String(index + 1).padStart(2, '0')}`;
-                                    const isAvailable = optionMap.has(monthKey);
+                                    const isAvailable = !isConstrained || optionMap.has(monthKey);
                                     const isSelected = value === monthKey;
 
                                     return (
@@ -236,4 +311,3 @@ export default function MonthYearPicker({
         </div>
     );
 }
-

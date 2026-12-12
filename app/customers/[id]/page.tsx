@@ -18,6 +18,7 @@ import type { CustomerPaymentProofStatus } from '@/services/client/payment-proof
 import LoadingState from '@/components/state/LoadingState';
 import ErrorState from '@/components/state/ErrorState';
 import Modal from '@/components/ui/Modal';
+import MonthYearPicker from '@/components/ui/MonthYearPicker';
 import CustomerForm from '@/components/customer/CustomerForm';
 import Button from '@/components/ui/Button';
 import { formatCurrency } from '@/lib/formatCurrency';
@@ -761,11 +762,14 @@ export default function CustomerDetailPage() {
                     <label className="block text-sm font-medium text-neutral-700 mb-2">
                         Periode
                     </label>
-                    <input
-                        type="month"
+                    <MonthYearPicker
                         value={newBillPeriod}
-                        onChange={(e) => setNewBillPeriod(e.target.value)}
-                        className="w-full px-4 py-3 bg-white rounded-xl border border-neutral-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        onChange={setNewBillPeriod}
+                        disabled={addingBill}
+                        fullWidth
+                        size="md"
+                        popoverAlign="left"
+                        ariaLabel="Pilih periode tagihan"
                     />
                 </div>
                 {/* Show meter start input if no previous bills */}

@@ -1,56 +1,87 @@
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import axios from 'axios';
 import { authClient } from '@/services/client/auth.client';
-import { setAuthSession } from './useAuth';
 
-interface LoginResult {
-    success: boolean;
-    user?: {
-        id: string;
-        username: string;
-        name: string;
-        role: string;
-    };
+const RESEND_COOLDOWN_SECONDS = 60;
+
+function extractErrorMessage(err: unknown, fallback: string): string {
+    if (axios.isAxiosError(err)) {
+        const data = err.response?.data as { error?: unknown; message?: unknown } | undefined;
+        if (typeof data?.error === 'string' && data.error.trim()) return data.error;
+        if (typeof data?.message === 'string' && data.message.trim()) return data.message;
+    }
+    if (err instanceof Error && err.message.trim()) return err.message;
+    return fallback;
 }
 
-export function useLogin() {
-    const router = useRouter();
-    const [username, setUsername] = useState('');
-    const [password, setPassword] = useState('');
+export function useLogin(redirectPath?: string) {
+    const [email, setEmail] = useState('');
+    const [sent, setSent] = useState(false);
+    const [sentEmail, setSentEmail] = useState('');
+    const [sentMessage, setSentMessage] = useState('');
+    const [cooldown, setCooldown] = useState(0);
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
 
-    const handleLogin = async (e: React.FormEvent): Promise<LoginResult> => {
-        e.preventDefault();
+    useEffect(() => {
+        if (cooldown <= 0) return;
+        const timer = setTimeout(() => setCooldown((prev) => Math.max(0, prev - 1)), 1000);
+        return () => clearTimeout(timer);
+    }, [cooldown]);
+
+    const sendMagicLink = async (targetEmail: string): Promise<boolean> => {
+        const trimmed = targetEmail.trim();
+        if (!trimmed) return false;
+
         setError('');
         setLoading(true);
-
         try {
-            const data = await authClient.login(username, password);
-
-            setAuthSession(data.user);
-            router.push('/');
-
-            return { success: true, user: data.user };
+            const result = await authClient.requestMagicLink(trimmed, redirectPath);
+            setSent(true);
+            setSentEmail(trimmed);
+            setSentMessage(
+                typeof result?.message === 'string'
+                    ? result.message
+                    : 'Jika email terdaftar sebagai admin, link masuk telah dikirim ke kotak masuk Anda.',
+            );
+            setCooldown(RESEND_COOLDOWN_SECONDS);
+            return true;
         } catch (err) {
-            const errorMessage = err instanceof Error ? err.message : 'Terjadi kesalahan';
-            setError(errorMessage);
-            return { success: false };
+            setError(extractErrorMessage(err, 'Gagal mengirim link masuk. Silakan coba lagi.'));
+            return false;
         } finally {
             setLoading(false);
         }
     };
 
-    const clearError = () => setError('');
+    const handleRequestMagicLink = async (e: React.FormEvent) => {
+        e.preventDefault();
+        await sendMagicLink(email);
+    };
+
+    const handleResend = async () => {
+        if (cooldown > 0 || loading || !sentEmail) return;
+        await sendMagicLink(sentEmail);
+    };
+
+    const resetForm = () => {
+        setSent(false);
+        setSentMessage('');
+        setError('');
+        setCooldown(0);
+    };
 
     return {
-        username,
-        setUsername,
-        password,
-        setPassword,
+        email,
+        setEmail,
+        sent,
+        sentEmail,
+        sentMessage,
+        cooldown,
         error,
         loading,
-        handleLogin,
-        clearError,
+        handleRequestMagicLink,
+        handleResend,
+        resetForm,
     };
 }

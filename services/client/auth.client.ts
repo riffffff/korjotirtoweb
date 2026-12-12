@@ -1,8 +1,16 @@
 import api from './api';
 
 export const authClient = {
-    login: async (username: string, password: string) => {
-        const response = await api.post('/auth/login', { username, password });
+    requestMagicLink: async (email: string, redirect?: string) => {
+        const response = await api.post('/auth/magic-link/request', {
+            email,
+            ...(redirect ? { redirect } : {}),
+        });
+        return response.data;
+    },
+
+    verifyMagicLink: async (token: string) => {
+        const response = await api.post('/auth/magic-link/verify', { token });
         return response.data;
     },
 

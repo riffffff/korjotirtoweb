@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { NextRequest } from 'next/server';
 
 const SESSION_COOKIE = 'korjo_session';
-const SESSION_TTL_SECONDS = 60 * 60 * 8;
+const SESSION_TTL_SECONDS = 60 * 60 * 24 * 15;
 
 interface SessionPayload {
     sub: string;

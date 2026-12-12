@@ -150,3 +150,16 @@ model PaymentProof {
   @@index([createdAt])
   @@map("payment_proofs")
 }
+
+model MagicLinkToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  email     String    @db.VarChar(255)
+  tokenHash String    @unique @map("token_hash") @db.VarChar(64)
+  expiresAt DateTime  @map("expires_at") @db.Timestamp(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamp(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+
+  @@index([email])
+  @@index([expiresAt])
+  @@map("magic_link_tokens")
+}

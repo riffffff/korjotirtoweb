@@ -167,3 +167,9 @@ export const paymentProofUploadLimiter = createSlidingWindowLimiter({
     maxAttempts: 5,
     windowMs: 10 * 60 * 1000,
 });
+
+// 5 magic link requests per 15 minutes per IP
+export const magicLinkRateLimiter = createSlidingWindowLimiter({
+    maxAttempts: 5,
+    windowMs: 15 * 60 * 1000,
+});

@@ -7,6 +7,7 @@ import { DashboardNavigationButton } from '@/components/admin/AdminPageNavigatio
 import LoadingState from '@/components/state/LoadingState';
 import PasswordConfirm from '@/components/ui/PasswordConfirm';
 import FileUpload from '@/components/ui/FileUpload';
+import MonthYearPicker from '@/components/ui/MonthYearPicker';
 import {
     FileSpreadsheet,
     Download,
@@ -116,12 +117,14 @@ export default function ImportPage() {
                                 <Calendar className="w-3.5 h-3.5 text-neutral-500" />
                                 Periode Tagihan
                             </label>
-                            <input
-                                type="month"
+                            <MonthYearPicker
                                 value={selectedPeriod}
-                                onChange={(e) => setSelectedPeriod(e.target.value)}
+                                onChange={setSelectedPeriod}
                                 disabled={isRunning}
-                                className="w-full px-4 py-2.5 bg-neutral-50 hover:bg-neutral-100/70 focus:bg-white rounded-xl border border-neutral-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 text-neutral-800 font-semibold transition-all disabled:opacity-60 disabled:cursor-not-allowed text-sm outline-none"
+                                fullWidth
+                                size="md"
+                                popoverAlign="left"
+                                ariaLabel="Pilih periode tagihan"
                             />
                         </div>
 

@@ -10,6 +10,7 @@ import { billClient } from '@/services/client/bill.client';
 import { formatPeriod, getCurrentPeriod } from '@/lib/formatDate';
 import PageHeader from '@/components/layout/PageHeader';
 import Modal from '@/components/ui/Modal';
+import MonthYearPicker from '@/components/ui/MonthYearPicker';
 
 export default function CreateBillsPage() {
     const router = useRouter();
@@ -80,11 +81,14 @@ export default function CreateBillsPage() {
                         <label className="block text-sm font-medium text-neutral-700 mb-2">
                             Pilih Periode
                         </label>
-                        <input
-                            type="month"
+                        <MonthYearPicker
                             value={period}
-                            onChange={(e) => setPeriod(e.target.value)}
-                            className="w-full px-4 py-3 bg-white rounded-xl border border-neutral-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                            onChange={setPeriod}
+                            disabled={submitting}
+                            fullWidth
+                            size="md"
+                            popoverAlign="left"
+                            ariaLabel="Pilih periode tagihan"
                         />
                     </div>
 

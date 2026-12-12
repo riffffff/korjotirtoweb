@@ -17,6 +17,7 @@
     "db:seed": "prisma db seed",
     "db:clear-customers": "tsx prisma/clear-customers.ts",
     "seed:insights": "tsx prisma/seed-insights.ts",
+    "seed:demo": "tsx prisma/seed-demo.ts",
     "db:studio": "prisma studio"
   },
   "prisma": {
