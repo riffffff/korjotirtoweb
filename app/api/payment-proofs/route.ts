@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import prisma from '@/lib/prisma';
 import { AuthError, requireAdmin } from '@/lib/auth';
-import { uploadPaymentProof, deleteStoredPaymentProof } from '@/lib/storage';
+import { buildPaymentProofPath, uploadPaymentProof, deleteStoredPaymentProof } from '@/lib/storage';
 import { getClientIp, paymentProofUploadLimiter } from '@/lib/rateLimit';
 import {
     createPaymentProof,
@@ -12,16 +13,46 @@ import {
 } from '@/services/server/payment-proof.service';
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MIME_EXTENSIONS: Record<string, string> = {
     'image/jpeg': 'jpg',
     'image/png': 'png',
     'image/webp': 'webp',
 };
 
+function isValidImageSignature(buffer: Buffer, mimeType: string): boolean {
+    if (buffer.length < 12) return false;
+    if (mimeType === 'image/jpeg') {
+        return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+    }
+    if (mimeType === 'image/png') {
+        return (
+            buffer[0] === 0x89 &&
+            buffer[1] === 0x50 &&
+            buffer[2] === 0x4e &&
+            buffer[3] === 0x47 &&
+            buffer[4] === 0x0d &&
+            buffer[5] === 0x0a &&
+            buffer[6] === 0x1a &&
+            buffer[7] === 0x0a
+        );
+    }
+    if (mimeType === 'image/webp') {
+        return (
+            buffer.toString('ascii', 0, 4) === 'RIFF' &&
+            buffer.toString('ascii', 8, 12) === 'WEBP'
+        );
+    }
+    return false;
+}
+
 export async function GET(request: NextRequest) {
     try {
         const customerId = request.nextUrl.searchParams.get('customerId');
         if (customerId) {
+            if (!UUID_REGEX.test(customerId)) {
+                return NextResponse.json({ success: false, error: 'ID pelanggan tidak valid' }, { status: 400 });
+            }
             return NextResponse.json({ success: true, data: await getLatestPaymentProofForCustomer(customerId) });
         }
         requireAdmin(request);
@@ -61,7 +92,10 @@ export async function POST(request: NextRequest) {
         const note = String(formData.get('note') || '');
         const proof = formData.get('proof');
 
-        if (!customerId || !phone || !/^[0-9+\-\s()]{8,20}$/.test(phone)) {
+        if (!customerId || !UUID_REGEX.test(customerId)) {
+            return NextResponse.json({ success: false, error: 'ID pelanggan tidak valid' }, { status: 400 });
+        }
+        if (!phone || !/^[0-9+\-\s()]{8,20}$/.test(phone)) {
             return NextResponse.json({ success: false, error: 'Nomor telepon tidak valid' }, { status: 400 });
         }
         if (!Number.isFinite(amount) || amount <= 0) {
@@ -74,10 +108,30 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ success: false, error: 'Ukuran bukti pembayaran maksimal 5 MB' }, { status: 400 });
         }
 
-        const extension = MIME_EXTENSIONS[proof.type];
-        const fileName = `${randomUUID()}.${extension}`;
+        const customer = await prisma.customer.findFirst({
+            where: { id: customerId, deletedAt: null },
+            select: { id: true, customerNumber: true, name: true },
+        });
+        if (!customer) {
+            return NextResponse.json({ success: false, error: 'Pelanggan tidak ditemukan' }, { status: 404 });
+        }
+
         const buffer = Buffer.from(await proof.arrayBuffer());
-        const { url: proofUrl } = await uploadPaymentProof(fileName, buffer, proof.type);
+        if (!isValidImageSignature(buffer, proof.type)) {
+            return NextResponse.json(
+                { success: false, error: 'Isi file tidak valid. Unggah gambar JPG, PNG, atau WEBP asli.' },
+                { status: 400 }
+            );
+        }
+
+        const extension = MIME_EXTENSIONS[proof.type];
+        const objectPath = buildPaymentProofPath({
+            customerNumber: customer.customerNumber,
+            customerName: customer.name,
+            uniqueId: randomUUID(),
+            extension,
+        });
+        const { url: proofUrl } = await uploadPaymentProof(objectPath, buffer, proof.type);
 
         let result: Awaited<ReturnType<typeof createPaymentProof>>;
         try {
@@ -104,8 +158,22 @@ export async function POST(request: NextRequest) {
         }, { status: 201 });
     } catch (error) {
         console.error('Error creating payment proof:', error);
-        const message = error instanceof Error ? error.message : 'Gagal mengirim bukti pembayaran';
-        const status = message.includes('menunggu konfirmasi') ? 409 : 500;
-        return NextResponse.json({ success: false, error: message }, { status });
+        const rawMessage = error instanceof Error ? error.message : '';
+        if (rawMessage.includes('menunggu konfirmasi')) {
+            return NextResponse.json(
+                { success: false, error: 'Masih ada pengajuan pembayaran yang menunggu konfirmasi admin' },
+                { status: 409 },
+            );
+        }
+        if (rawMessage.includes('Supabase Storage') || rawMessage.includes('belum dikonfigurasi')) {
+            return NextResponse.json(
+                { success: false, error: 'Layanan penyimpanan bukti pembayaran belum siap. Silakan hubungi admin.' },
+                { status: 500 },
+            );
+        }
+        return NextResponse.json(
+            { success: false, error: 'Gagal mengirim bukti pembayaran' },
+            { status: 500 },
+        );
     }
 }

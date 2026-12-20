@@ -170,7 +170,6 @@ export default function HomePage() {
         setShowAddForm(false);
         setCreateError(null);
         clearCustomerCaches();
-        refetch();
       } else {
         setCreateError(result.error || 'Gagal menambah pelanggan');
       }
@@ -181,29 +180,7 @@ export default function HomePage() {
   };
 
 
-  if (authLoading) {
-    return (
-      <AppLayout>
-        <header className="sticky top-0 z-10 bg-white/80 backdrop-blur-md border-b border-neutral-100">
-          <div className="w-full px-4 md:px-6 py-3 md:py-4 flex items-center justify-between gap-3">
-            <div className="md:hidden">
-              <Logo size="md" theme="light" showText={true} />
-            </div>
-            <div className="hidden md:block">
-              <h1 className="text-xl font-bold text-neutral-800">Daftar Pelanggan</h1>
-              <p className="text-sm text-neutral-500">Kelola data pelanggan air</p>
-            </div>
-          </div>
-        </header>
-        <main className={`${isAdmin ? 'w-full' : 'max-w-6xl mx-auto'} px-4 md:px-6 py-5 md:py-6 space-y-4`}>
-          <div className="flex gap-2">
-            <div className="w-full h-12 bg-neutral-200 rounded-xl animate-pulse" />
-          </div>
-          <LoadingState variant="skeleton-list" count={6} />
-        </main>
-      </AppLayout>
-    );
-  }
+  const isListLoading = authLoading || loading;
 
   return (
     <AppLayout>
@@ -583,13 +560,13 @@ export default function HomePage() {
 
 
         {/* Loading State */}
-        {loading && <LoadingState message="Memuat data pelanggan..." />}
+        {isListLoading && <LoadingState message="Memuat data pelanggan..." count={8} isAdmin={isAdmin} />}
 
         {/* Error State */}
-        {error && !loading && <ErrorState message={error} />}
+        {error && !isListLoading && <ErrorState message={error} />}
 
         {/* Customer List */}
-        {!loading && !error && (
+        {!isListLoading && !error && (
           <div className={isAdmin ? 'space-y-3' : 'grid grid-cols-1 md:grid-cols-2 gap-3'}>
             {filteredCustomers.length === 0 ? (
               <div className="space-y-3 col-span-full">

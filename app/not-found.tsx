@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Home, Search } from 'lucide-react';
+import { Home } from 'lucide-react';
 import Logo from '@/components/ui/Logo';
 
 export default function NotFound() {
@@ -31,13 +31,6 @@ export default function NotFound() {
                         >
                             <Home className="w-4 h-4" />
                             Kembali ke Beranda
-                        </Link>
-                        <Link
-                            href="/search"
-                            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 font-medium text-sm transition-colors"
-                        >
-                            <Search className="w-4 h-4" />
-                            Cari Pelanggan
                         </Link>
                     </div>
                 </div>

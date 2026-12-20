@@ -14,6 +14,11 @@ export const authClient = {
         return response.data;
     },
 
+    devLogin: async () => {
+        const response = await api.post('/auth/dev-login');
+        return response.data;
+    },
+
     verifyPassword: async (password: string) => {
         const response = await api.post('/auth/verify', { password });
         return response.data;

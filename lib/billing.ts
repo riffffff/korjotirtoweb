@@ -71,6 +71,7 @@ export function calculateWaterBill(
 
 /**
  * Calculates the flat late-payment penalty for a billing period.
+ * Due date is end of the billing month in WIB (Asia/Jakarta, UTC+7).
  */
 export function calculateBillPenalty(
     period: string,
@@ -80,7 +81,8 @@ export function calculateBillPenalty(
     now = new Date(),
 ): number {
     const [year, month] = period.split('-').map(Number);
-    const dueDate = new Date(year, month, 0, 23, 59, 59, 999);
+    // Last day of `year-month` at 23:59:59.999 WIB (UTC+7) === 16:59:59.999 UTC
+    const dueDate = new Date(Date.UTC(year, month, 0, 16, 59, 59, 999));
 
     if (paymentStatus === 'PAID') {
         if (!paidAt) return 0;

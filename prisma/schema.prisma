@@ -40,6 +40,7 @@ model MeterReading {
   bill       Bill?
 
   @@unique([customerId, period], map: "UQ_ce89a255bd126441c69abccbf19")
+  @@index([period])
   @@index([deletedAt])
   @@map("meter_readings")
 }
@@ -60,6 +61,7 @@ model Bill {
   meterReading   MeterReading @relation(fields: [meterReadingId], references: [id])
   items          BillItem[]
 
+  @@index([paymentStatus])
   @@index([deletedAt])
   @@map("bills")
 }
@@ -76,6 +78,7 @@ model BillItem {
   deletedAt DateTime? @map("deleted_at") @db.Timestamp(6)
   bill      Bill      @relation(fields: [billId], references: [id])
 
+  @@index([billId])
   @@index([deletedAt])
   @@map("bill_items")
 }
@@ -123,6 +126,7 @@ model Payment {
   deletedAt   DateTime? @map("deleted_at") @db.Timestamp(6)
   customer    Customer  @relation(fields: [customerId], references: [id])
 
+  @@index([customerId])
   @@index([deletedAt])
   @@map("payments")
 }

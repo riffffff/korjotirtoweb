@@ -2,7 +2,8 @@
 import { useState, useRef } from 'react';
 import { formatCurrency } from '@/lib/formatCurrency';
 import { Wallet } from 'lucide-react';
-import PasswordConfirm from '@/components/ui/PasswordConfirm';
+import Modal from '@/components/ui/Modal';
+import Button from '@/components/ui/Button';
 
 type PaymentSectionProps = {
     totalAmount: number;
@@ -20,7 +21,7 @@ export default function PaymentSection({
     const [amountPaid, setAmountPaid] = useState<string>('');
     const [saveToBalance, setSaveToBalance] = useState<string>('');
     const [useBalance, setUseBalance] = useState(false);
-    const [showPasswordConfirm, setShowPasswordConfirm] = useState(false);
+    const [showPayConfirm, setShowPayConfirm] = useState(false);
     const [isPaying, setIsPaying] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
 
@@ -68,18 +69,20 @@ export default function PaymentSection({
 
     const handlePayClick = () => {
         if (effectivePaid > 0) {
-            setShowPasswordConfirm(true);
+            setShowPayConfirm(true);
         }
     };
 
     const handlePayConfirmed = async () => {
-        setShowPasswordConfirm(false);
         setIsPaying(true);
         try {
             await onPay?.(paidValue, saveValue, usableDeposit);
+            setShowPayConfirm(false);
             setAmountPaid('');
             setSaveToBalance('');
             setUseBalance(false);
+        } catch {
+            setShowPayConfirm(false);
         } finally {
             setIsPaying(false);
         }
@@ -268,16 +271,63 @@ export default function PaymentSection({
                 {isPaying ? 'Memproses...' : effectivePaid === 0 ? 'Masukkan Nominal' : `Bayar ${formatCurrency(effectivePaid)}`}
             </button>
 
-            {/* Password Confirmation Modal */}
-            <PasswordConfirm
-                isOpen={showPasswordConfirm}
-                onClose={() => setShowPasswordConfirm(false)}
-                onConfirm={handlePayConfirmed}
+            {/* Payment Confirmation Modal */}
+            <Modal
+                isOpen={showPayConfirm}
+                onClose={() => !isPaying && setShowPayConfirm(false)}
                 title="Konfirmasi Pembayaran"
-                description={`Masukkan password admin untuk memproses pembayaran ${formatCurrency(effectivePaid)}.`}
-                confirmText="Bayar"
-                loading={isPaying}
-            />
+                maxWidth="sm"
+            >
+                <div className="space-y-4">
+                    <div className="space-y-2 text-sm text-neutral-600">
+                        <p>
+                            Proses pembayaran sebesar{' '}
+                            <strong className="text-neutral-900">{formatCurrency(effectivePaid)}</strong>?
+                        </p>
+                        {(usableDeposit > 0 || saveValue > 0) && (
+                            <div className="rounded-lg bg-neutral-50 border border-neutral-200 p-2.5 text-xs space-y-1">
+                                {usableDeposit > 0 && (
+                                    <div className="flex justify-between">
+                                        <span>Dari saldo simpanan</span>
+                                        <span className="font-semibold text-neutral-800">{formatCurrency(usableDeposit)}</span>
+                                    </div>
+                                )}
+                                {paidValue > 0 && (
+                                    <div className="flex justify-between">
+                                        <span>Tunai</span>
+                                        <span className="font-semibold text-neutral-800">{formatCurrency(paidValue)}</span>
+                                    </div>
+                                )}
+                                {saveValue > 0 && (
+                                    <div className="flex justify-between text-emerald-700">
+                                        <span>Simpan kembalian ke saldo</span>
+                                        <span className="font-semibold">{formatCurrency(saveValue)}</span>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                    <div className="flex gap-3 pt-1">
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={() => setShowPayConfirm(false)}
+                            disabled={isPaying}
+                            className="flex-1"
+                        >
+                            Batal
+                        </Button>
+                        <Button
+                            type="button"
+                            onClick={() => void handlePayConfirmed()}
+                            loading={isPaying}
+                            className="flex-1"
+                        >
+                            Ya, Bayar
+                        </Button>
+                    </div>
+                </div>
+            </Modal>
         </div>
     );
 }

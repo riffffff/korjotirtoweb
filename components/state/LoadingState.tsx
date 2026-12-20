@@ -14,14 +14,16 @@ type LoadingStateProps = {
     message?: string;
     variant?: 'skeleton-list' | 'skeleton-detail' | 'skeleton-dashboard' | 'skeleton-form' | 'skeleton-import' | 'skeleton-settings' | 'skeleton-online-payment' | 'skeleton-payment-proofs' | 'skeleton-period-detail';
     count?: number;
+    isAdmin?: boolean;
 }
 
 export default function LoadingState({
     variant = 'skeleton-list',
-    count = 5
+    count = 6,
+    isAdmin = false,
 }: LoadingStateProps) {
     if (variant === 'skeleton-list') {
-        return <SkeletonList count={count} />;
+        return <SkeletonList count={count} isAdmin={isAdmin} />;
     }
 
     if (variant === 'skeleton-detail') {

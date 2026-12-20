@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
         const body = await request.json();
         const { name, phone } = body;
 
-        if (!name) {
+        if (typeof name !== 'string' || !name.trim()) {
             return NextResponse.json(
                 { success: false, error: 'Nama wajib diisi' },
                 { status: 400 }

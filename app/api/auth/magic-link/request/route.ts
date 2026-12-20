@@ -4,8 +4,7 @@ import { getClientIp, magicLinkRateLimiter } from '@/lib/rateLimit';
 import { createMagicLinkToken, isAllowedAdminEmail } from '@/services/server/magic-link.service';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const GENERIC_SUCCESS_MESSAGE =
-    'Jika email terdaftar sebagai admin, link masuk telah dikirim ke kotak masuk Anda.';
+const SUCCESS_MESSAGE = 'Link masuk telah dikirim ke kotak masuk Anda.';
 
 function sanitizeRedirectPath(rawRedirect: unknown): string | null {
     if (typeof rawRedirect !== 'string') return null;
@@ -43,21 +42,26 @@ export async function POST(request: NextRequest) {
 
         const safeRedirect = sanitizeRedirectPath(body?.redirect);
 
-        if (isAllowedAdminEmail(email)) {
-            const token = await createMagicLinkToken(email);
-            const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin).replace(/\/+$/, '');
-            const verifyParams = new URLSearchParams({ token });
-            if (safeRedirect) {
-                verifyParams.set('redirect', safeRedirect);
-            }
-            const magicLinkUrl = `${baseUrl}/login/verify?${verifyParams.toString()}`;
-
-            await sendMagicLinkEmail({ to: email, magicLinkUrl });
+        if (!isAllowedAdminEmail(email)) {
+            return NextResponse.json(
+                { success: false, error: 'Email ini tidak terdaftar sebagai admin.' },
+                { status: 403 },
+            );
         }
+
+        const token = await createMagicLinkToken(email);
+        const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin).replace(/\/+$/, '');
+        const verifyParams = new URLSearchParams({ token });
+        if (safeRedirect) {
+            verifyParams.set('redirect', safeRedirect);
+        }
+        const magicLinkUrl = `${baseUrl}/login/verify?${verifyParams.toString()}`;
+
+        await sendMagicLinkEmail({ to: email, magicLinkUrl });
 
         return NextResponse.json({
             success: true,
-            message: GENERIC_SUCCESS_MESSAGE,
+            message: SUCCESS_MESSAGE,
         });
     } catch (error) {
         console.error('Magic link request error:', error);

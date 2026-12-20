@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma';
 import { calculateBillPenalty } from '@/lib/billing';
+import { getBillingConfig } from '@/services/server/setting.service';
 
 export async function createCustomer(name: string, phone?: string | null) {
     const maxCustomer = await prisma.customer.findFirst({
@@ -45,7 +46,6 @@ export async function recalculateCustomerTotals() {
     const customers = await prisma.customer.findMany({
         where: { deletedAt: null },
         include: {
-            payments: { where: { deletedAt: null } },
             meterReadings: {
                 where: { deletedAt: null },
                 include: { bill: { where: { deletedAt: null } } },
@@ -71,18 +71,21 @@ export async function recalculateCustomerTotals() {
             (sum, reading) => sum + (reading.bill ? Number(reading.bill.amountPaid) : 0),
             0,
         );
-        const newBalance = customer.payments.reduce((sum, payment) => {
-            const match = payment.description?.match(/\+Rp\s*([\d.,]+)\s*ke saldo/i);
-            return match ? sum + (Number.parseInt(match[1].replace(/[.,]/g, ''), 10) || 0) : sum;
-        }, 0);
-        const oldBalance = Number(customer.balance);
+        const currentBalance = Number(customer.balance);
 
-        if (totalBill !== Number(customer.totalBill) || totalPaid !== Number(customer.totalPaid) || newBalance !== oldBalance) {
+        if (totalBill !== Number(customer.totalBill) || totalPaid !== Number(customer.totalPaid)) {
             await prisma.customer.update({
                 where: { id: customer.id },
-                data: { totalBill, totalPaid, balance: newBalance },
+                data: { totalBill, totalPaid },
             });
-            results.push({ id: customer.id, name: customer.name, oldBalance, newBalance, totalBill, totalPaid });
+            results.push({
+                id: customer.id,
+                name: customer.name,
+                oldBalance: currentBalance,
+                newBalance: currentBalance,
+                totalBill,
+                totalPaid,
+            });
         }
     }
 
@@ -90,27 +93,30 @@ export async function recalculateCustomerTotals() {
 }
 
 export async function getAllCustomers(isAdmin: boolean) {
-    const customers = await prisma.customer.findMany({
-        where: { deletedAt: null },
-        orderBy: { customerNumber: 'asc' },
-        select: {
-            id: true,
-            name: true,
-            customerNumber: true,
-            phone: true,
-            totalBill: true,
-            totalPaid: true,
-            balance: true,
-            lastNotifiedAt: true,
-            meterReadings: {
-                where: { deletedAt: null, bill: { deletedAt: null, paymentStatus: { not: 'PAID' } } },
-                select: {
-                    period: true,
-                    bill: { select: { totalAmount: true, amountPaid: true, paymentStatus: true, paidAt: true } },
+    const [config, customers] = await Promise.all([
+        getBillingConfig(),
+        prisma.customer.findMany({
+            where: { deletedAt: null },
+            orderBy: { customerNumber: 'asc' },
+            select: {
+                id: true,
+                name: true,
+                customerNumber: true,
+                phone: true,
+                totalBill: true,
+                totalPaid: true,
+                balance: true,
+                lastNotifiedAt: true,
+                meterReadings: {
+                    where: { deletedAt: null, bill: { deletedAt: null, paymentStatus: { not: 'PAID' } } },
+                    select: {
+                        period: true,
+                        bill: { select: { totalAmount: true, amountPaid: true, paymentStatus: true, paidAt: true } },
+                    },
                 },
             },
-        },
-    });
+        }),
+    ]);
 
     return customers.map((customer) => {
         const unpaidTotal = customer.meterReadings.reduce((sum, reading) => {
@@ -119,6 +125,7 @@ export async function getAllCustomers(isAdmin: boolean) {
                 reading.period,
                 reading.bill.paymentStatus === 'PAID' ? 'PAID' : reading.bill.paymentStatus === 'PARTIAL' ? 'PARTIAL' : 'UNPAID',
                 reading.bill.paidAt,
+                config.PENALTY_FEE,
             );
             const remaining = Math.max(
                 0,
@@ -157,16 +164,19 @@ export async function getCustomerDetail(customerId: string, isAdmin = false) {
     });
     if (!customer) return null;
 
-    const bills = await prisma.bill.findMany({
-        where: { deletedAt: null, meterReading: { customerId, deletedAt: null } },
-        include: { meterReading: true, items: { where: { deletedAt: null } } },
-        orderBy: { meterReading: { period: 'desc' } },
-    });
+    const [config, bills] = await Promise.all([
+        getBillingConfig(),
+        prisma.bill.findMany({
+            where: { deletedAt: null, meterReading: { customerId, deletedAt: null } },
+            include: { meterReading: true, items: { where: { deletedAt: null } } },
+            orderBy: { meterReading: { period: 'desc' } },
+        }),
+    ]);
     const formattedBills = bills.map((bill) => {
         const paymentStatus = bill.paymentStatus === 'PAID' || bill.paymentStatus === 'PARTIAL'
             ? bill.paymentStatus
             : 'UNPAID';
-        const penalty = calculateBillPenalty(bill.meterReading.period, paymentStatus, bill.paidAt);
+        const penalty = calculateBillPenalty(bill.meterReading.period, paymentStatus, bill.paidAt, config.PENALTY_FEE);
         const totalAmount = Number(bill.totalAmount);
         const totalWithPenalty = totalAmount + penalty;
         const amountPaid = Number(bill.amountPaid);

@@ -216,6 +216,7 @@ export interface DashboardStatsDTO {
     totalCustomers: number;
     totalRevenue: number;
     totalOutstanding: number;
+    totalCustomerBalance: number;
     periods: DashboardPeriodDTO[];
     pendingProofs?: PendingProofsSummaryDTO;
     topDelinquents?: DelinquentCustomerDTO[];

@@ -105,6 +105,21 @@ export function requireAdmin(request: NextRequest): SessionPayload {
     return session;
 }
 
+/**
+ * Safely verifies a session token and returns public session identity for UI hydration.
+ */
+export function getSessionUserFromToken(
+    token?: string | null,
+): { username: string; role: 'admin' } | null {
+    if (!token) return null;
+    try {
+        const session = verifySessionToken(token);
+        return { username: session.username, role: session.role };
+    } catch {
+        return null;
+    }
+}
+
 export const authCookie = {
     name: SESSION_COOKIE,
     maxAge: SESSION_TTL_SECONDS,

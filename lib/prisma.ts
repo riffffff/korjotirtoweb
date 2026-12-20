@@ -16,7 +16,7 @@ declare global {
 function createPrismaClient() {
     const pool = new Pool({
         connectionString,
-        max: 10,
+        max: process.env.VERCEL ? 5 : 10,
         idleTimeoutMillis: 30000,
         connectionTimeoutMillis: 15000,
         ssl: isRemoteDb ? { rejectUnauthorized: false } : undefined,
@@ -26,9 +26,6 @@ function createPrismaClient() {
 }
 
 export const prisma = global.prisma ?? createPrismaClient();
-
-if (process.env.NODE_ENV !== 'production') {
-    global.prisma = prisma;
-}
+global.prisma = prisma;
 
 export default prisma;

@@ -66,7 +66,7 @@ export async function sendMagicLinkEmail({ to, magicLinkUrl }: SendMagicLinkEmai
         body: JSON.stringify({
             from,
             to: [to],
-            subject: 'Link Masuk Admin — Korjo Tirto',
+            subject: 'Link Masuk Admin Korjo Tirto',
             html,
             text,
         }),

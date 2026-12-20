@@ -95,7 +95,7 @@ export default function AdminDashboard() {
     const dashboardLoading = (
         <AppLayout>
             <PageHeader title="Dashboard" subtitle="Ringkasan statistik pembayaran" />
-            <main className="relative w-full px-4 md:px-6 py-6 pb-24 md:py-8 md:pb-8">
+            <main className="relative w-full px-4 md:px-6 py-6 md:py-8">
                 <LoadingState variant="skeleton-dashboard" />
             </main>
         </AppLayout>
@@ -115,7 +115,7 @@ export default function AdminDashboard() {
             {/* Header */}
             <PageHeader title="Dashboard" subtitle="Ringkasan statistik pembayaran" />
 
-            <main className="relative w-full px-4 py-6 pb-28 md:px-6 md:py-8 md:pb-8">
+            <main className="relative w-full px-4 md:px-6 py-6 md:py-8">
                 {loading ? (
                     <LoadingState variant="skeleton-dashboard" />
                 ) : data && (
@@ -211,7 +211,7 @@ export default function AdminDashboard() {
                                 <div className="min-w-0 flex-1">
                                     <p className="text-xs md:text-sm font-medium text-neutral-500 truncate leading-tight">Saldo Pelanggan</p>
                                     <p className="text-base sm:text-lg md:text-2xl font-bold text-emerald-600 truncate mt-0.5 leading-tight">
-                                        {formatCurrency(data.totalOutstanding)}
+                                        {formatCurrency(data.totalCustomerBalance)}
                                     </p>
                                 </div>
                             </div>

@@ -150,6 +150,23 @@ export default function PaymentProofsPage() {
             <AppLayout>
                 <PageHeader title="Pengajuan Pembayaran" subtitle="Verifikasi bukti pembayaran online" actions={<DashboardNavigationButton />} />
                 <main className="w-full px-4 md:px-6 py-5 space-y-4">
+                    <div className="flex gap-2 overflow-x-auto">
+                        {['Menunggu', 'Disetujui', 'Ditolak'].map((label, idx) => (
+                            <div
+                                key={label}
+                                className={`px-3 py-2 rounded-lg text-sm whitespace-nowrap inline-flex items-center gap-1.5 ${
+                                    idx === 0 ? 'bg-blue-600 text-white' : 'bg-white border border-neutral-200 text-neutral-600'
+                                }`}
+                            >
+                                <span>{label}</span>
+                                <span
+                                    className={`inline-flex min-w-5 h-4 rounded-full px-1.5 ${
+                                        idx === 0 ? 'bg-white/20' : 'bg-neutral-100'
+                                    }`}
+                                />
+                            </div>
+                        ))}
+                    </div>
                     <LoadingState variant="skeleton-payment-proofs" />
                 </main>
             </AppLayout>
@@ -190,59 +207,128 @@ export default function PaymentProofsPage() {
                     <div className="space-y-2">
                         {proofs.map((proof) => (
                             <article key={proof.id} className="bg-white rounded-xl border border-neutral-200 p-3">
-                                <div className="flex items-center gap-3">
-                                    <button type="button" onClick={() => setPreviewProof(proof)} className="shrink-0" aria-label={`Lihat bukti pembayaran ${proof.customer.name}`}>
-                                        <Image src={proof.proofUrl} alt={`Bukti pembayaran ${proof.customer.name}`} width={56} height={56} className="h-14 w-14 object-cover rounded-lg border border-neutral-200" />
-                                    </button>
-                                    <div className="min-w-0 flex-1">
-                                        <div className="flex items-center justify-between gap-2">
-                                            <h2 className="truncate text-sm font-semibold text-neutral-800">{proof.customer.name}</h2>
-                                            <p className="shrink-0 text-sm font-bold text-emerald-600">{formatCurrency(proof.amount)}</p>
-                                        </div>
-                                        <p className="mt-0.5 text-xs text-neutral-500">
-                                            Pelanggan {proof.customer.customerNumber} · {formatDateTime(proof.createdAt)}
-                                        </p>
-                                        <button type="button" onClick={() => setPreviewProof(proof)} className="mt-1 inline-flex items-center gap-1 text-xs text-blue-600">
-                                            <ExternalLink className="h-3 w-3" /> Lihat bukti
+                                <div
+                                    className={
+                                        proof.status === 'REJECTED'
+                                            ? 'flex items-center justify-between gap-3'
+                                            : 'flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4'
+                                    }
+                                >
+                                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                                        <button
+                                            type="button"
+                                            onClick={() => setPreviewProof(proof)}
+                                            className="shrink-0 cursor-pointer"
+                                            aria-label={`Lihat bukti pembayaran ${proof.customer.name}`}
+                                        >
+                                            <Image
+                                                src={proof.proofUrl}
+                                                alt={`Bukti pembayaran ${proof.customer.name}`}
+                                                width={48}
+                                                height={48}
+                                                className="h-12 w-12 object-cover rounded-lg border border-neutral-200"
+                                            />
                                         </button>
+                                        <div className="min-w-0 flex-1">
+                                            <h2 className="truncate text-sm font-semibold text-neutral-800">
+                                                {proof.customer.name}
+                                            </h2>
+                                            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-neutral-500">
+                                                <span>
+                                                    Pelanggan {proof.customer.customerNumber} · {formatDateTime(proof.createdAt)}
+                                                </span>
+                                                <span aria-hidden="true">·</span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setPreviewProof(proof)}
+                                                    className="inline-flex items-center gap-1 text-blue-600 hover:underline cursor-pointer"
+                                                >
+                                                    <ExternalLink className="h-3 w-3" /> Lihat bukti
+                                                </button>
+                                            </div>
+                                            {proof.status === 'APPROVED' && (
+                                                <p className="mt-0.5 text-xs text-neutral-400">
+                                                    {proof.notifiedAt
+                                                        ? `Terakhir dikirim: ${formatDateTime(proof.notifiedAt)}`
+                                                        : 'Belum pernah dikirim WA'}
+                                                </p>
+                                            )}
+                                        </div>
                                     </div>
-                                </div>
-                                {(proof.note || proof.rejectionReason) && (
-                                    <p className={`mt-2 truncate border-t border-neutral-100 pt-2 text-xs ${proof.rejectionReason ? 'text-red-600' : 'text-neutral-600'}`}>
-                                        {proof.rejectionReason ? `Alasan: ${proof.rejectionReason}` : proof.note}
-                                    </p>
-                                )}
-                                {proof.status === 'PENDING' && (
-                                    <div className="mt-3 grid grid-cols-2 gap-2">
-                                        <button onClick={() => setApproveProof(proof)} disabled={processingId === proof.id} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-medium text-white disabled:bg-neutral-300 inline-flex items-center justify-center gap-1"><Check className="h-3.5 w-3.5" /> Setujui</button>
-                                        <button onClick={() => { setRejectProof(proof); setRejectionReason(''); }} disabled={processingId === proof.id} className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700 disabled:bg-neutral-100 inline-flex items-center justify-center gap-1"><X className="h-3.5 w-3.5" /> Tolak</button>
-                                    </div>
-                                )}
-                                {proof.status === 'APPROVED' && (
-                                    <div className="mt-3 pt-3 border-t border-neutral-100 flex items-center justify-between gap-3">
-                                        <p className="text-xs text-neutral-400">
-                                            {proof.notifiedAt ? `Terakhir dikirim: ${formatDateTime(proof.notifiedAt)}` : 'Belum pernah dikirim WA'}
+
+                                    <div
+                                        className={
+                                            proof.status === 'REJECTED'
+                                                ? 'shrink-0'
+                                                : 'flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-neutral-100'
+                                        }
+                                    >
+                                        <p className="text-sm font-bold text-neutral-900 tabular-nums">
+                                            {formatCurrency(proof.amount)}
                                         </p>
-                                        {getCustomerConfirmationUrl(proof) ? (
-                                            <button
-                                                type="button"
-                                                onClick={() => void handleSendWA(proof)}
-                                                disabled={sendingWAId === proof.id}
-                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#25D366] hover:bg-[#20bd5a] disabled:bg-neutral-300 text-white text-xs font-medium shadow-xs transition-colors shrink-0"
-                                            >
-                                                {sendingWAId === proof.id ? (
-                                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+
+                                        {proof.status === 'PENDING' && (
+                                            <>
+                                                <span className="hidden sm:block h-5 w-px bg-neutral-200" aria-hidden="true" />
+                                                <div className="flex items-center gap-1.5">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setApproveProof(proof)}
+                                                        disabled={processingId === proof.id}
+                                                        className="rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white disabled:bg-neutral-300 inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                                                    >
+                                                        <Check className="h-3.5 w-3.5" /> Setujui
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setRejectProof(proof);
+                                                            setRejectionReason('');
+                                                        }}
+                                                        disabled={processingId === proof.id}
+                                                        className="rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 px-3 py-1.5 text-xs font-medium text-red-700 disabled:bg-neutral-100 inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                                                    >
+                                                        <X className="h-3.5 w-3.5" /> Tolak
+                                                    </button>
+                                                </div>
+                                            </>
+                                        )}
+
+                                        {proof.status === 'APPROVED' && (
+                                            <>
+                                                <span className="hidden sm:block h-5 w-px bg-neutral-200" aria-hidden="true" />
+                                                {getCustomerConfirmationUrl(proof) ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => void handleSendWA(proof)}
+                                                        disabled={sendingWAId === proof.id}
+                                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#25D366] hover:bg-[#20bd5a] disabled:bg-neutral-300 text-white text-xs font-medium shadow-xs transition-colors shrink-0 cursor-pointer"
+                                                    >
+                                                        {sendingWAId === proof.id ? (
+                                                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                                        ) : (
+                                                            <WhatsAppIcon className="w-3.5 h-3.5" />
+                                                        )}
+                                                        {proof.notifiedAt ? 'Kirim Ulang WA' : 'Kirim Konfirmasi WA'}
+                                                    </button>
                                                 ) : (
-                                                    <WhatsAppIcon className="w-3.5 h-3.5" />
+                                                    <span className="text-xs text-red-500 font-medium shrink-0">
+                                                        Nomor HP tidak ada
+                                                    </span>
                                                 )}
-                                                {proof.notifiedAt ? 'Kirim Ulang WA' : 'Kirim Konfirmasi WA'}
-                                            </button>
-                                        ) : (
-                                            <span className="text-xs text-red-500 font-medium shrink-0">
-                                                Nomor HP tidak ada
-                                            </span>
+                                            </>
                                         )}
                                     </div>
+                                </div>
+
+                                {(proof.note || proof.rejectionReason) && (
+                                    <p
+                                        className={`mt-2 border-t border-neutral-100 pt-2 text-xs ${
+                                            proof.rejectionReason ? 'text-red-600' : 'text-neutral-600'
+                                        }`}
+                                    >
+                                        {proof.rejectionReason ? `Alasan: ${proof.rejectionReason}` : proof.note}
+                                    </p>
                                 )}
                             </article>
                         ))}
@@ -282,7 +368,7 @@ export default function PaymentProofsPage() {
             <Modal isOpen={Boolean(approveProof)} onClose={() => setApproveProof(null)} title="Konfirmasi Pembayaran">
                 <div className="space-y-4">
                     <p className="text-sm text-neutral-600">
-                        Setujui pembayaran dari <strong>{approveProof?.customer.name}</strong>? Tagihan akan diproses menggunakan FIFO.
+                        Setujui pembayaran sebesar <strong className="text-emerald-700">{approveProof ? formatCurrency(approveProof.amount) : ''}</strong> dari <strong>{approveProof?.customer.name}</strong>?
                     </p>
                     <div className="flex gap-2">
                         <button type="button" onClick={() => setApproveProof(null)} className="flex-1 rounded-lg border border-neutral-200 px-3 py-2 text-sm text-neutral-600">Batal</button>
@@ -292,7 +378,7 @@ export default function PaymentProofsPage() {
             </Modal>
             <Modal isOpen={Boolean(rejectProof)} onClose={() => setRejectProof(null)} title="Tolak Pembayaran">
                 <div className="space-y-4">
-                    <p className="text-sm text-neutral-600">Masukkan alasan penolakan untuk pengajuan {rejectProof?.customer.name}.</p>
+                    <p className="text-sm text-neutral-600">Masukkan alasan penolakan untuk pengajuan <strong>{rejectProof?.customer.name}</strong> ({rejectProof ? formatCurrency(rejectProof.amount) : ''}).</p>
                     <textarea value={rejectionReason} onChange={(event) => setRejectionReason(event.target.value)} rows={3} placeholder="Alasan penolakan" className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                     <div className="flex gap-2">
                         <button type="button" onClick={() => setRejectProof(null)} className="flex-1 rounded-lg border border-neutral-200 px-3 py-2 text-sm text-neutral-600">Batal</button>

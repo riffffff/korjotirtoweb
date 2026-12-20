@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import axios from 'axios';
 import { authClient } from '@/services/client/auth.client';
+import { setAuthSession } from '@/hooks/useAuth';
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -15,6 +17,7 @@ function extractErrorMessage(err: unknown, fallback: string): string {
 }
 
 export function useLogin(redirectPath?: string) {
+    const router = useRouter();
     const [email, setEmail] = useState('');
     const [sent, setSent] = useState(false);
     const [sentEmail, setSentEmail] = useState('');
@@ -22,6 +25,7 @@ export function useLogin(redirectPath?: string) {
     const [cooldown, setCooldown] = useState(0);
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
+    const [devLoading, setDevLoading] = useState(false);
 
     useEffect(() => {
         if (cooldown <= 0) return;
@@ -42,7 +46,7 @@ export function useLogin(redirectPath?: string) {
             setSentMessage(
                 typeof result?.message === 'string'
                     ? result.message
-                    : 'Jika email terdaftar sebagai admin, link masuk telah dikirim ke kotak masuk Anda.',
+                    : 'Link masuk telah dikirim ke kotak masuk Anda.',
             );
             setCooldown(RESEND_COOLDOWN_SECONDS);
             return true;
@@ -64,6 +68,23 @@ export function useLogin(redirectPath?: string) {
         await sendMagicLink(sentEmail);
     };
 
+    const handleDevLogin = async () => {
+        if (process.env.NODE_ENV !== 'development') return;
+        setError('');
+        setDevLoading(true);
+        try {
+            const result = await authClient.devLogin();
+            if (result?.user) {
+                setAuthSession(result.user);
+            }
+            router.replace(redirectPath || '/admin/dashboard');
+        } catch (err) {
+            setError(extractErrorMessage(err, 'Gagal masuk mode development.'));
+        } finally {
+            setDevLoading(false);
+        }
+    };
+
     const resetForm = () => {
         setSent(false);
         setSentMessage('');
@@ -80,8 +101,10 @@ export function useLogin(redirectPath?: string) {
         cooldown,
         error,
         loading,
+        devLoading,
         handleRequestMagicLink,
         handleResend,
+        handleDevLogin,
         resetForm,
     };
 }

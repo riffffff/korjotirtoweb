@@ -19,37 +19,43 @@ type RouteParams = {
 export async function PATCH(request: NextRequest, { params }: RouteParams) {
     try {
         requireAdmin(request);
-        const { id } = await params;
-        const customerId = await resolveCustomerId(id);
-        const body = await request.json();
-        const { amount, saveToBalance = 0, balanceUsed = 0 } = body;
+        const body = await request.json().catch(() => ({}));
+        const { amount = 0, saveToBalance = 0, balanceUsed = 0 } = body;
 
-        if (!customerId) {
+        // Validate amount (0 allowed when paying 100% using customer deposit)
+        if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0) {
             return NextResponse.json(
-                { success: false, error: 'Customer not found' },
-                { status: 404 }
-            );
-        }
-
-        // Validate amount
-        if (typeof amount !== 'number' || amount <= 0) {
-            return NextResponse.json(
-                { success: false, error: 'Invalid payment amount' },
+                { success: false, error: 'Nominal pembayaran tidak valid' },
                 { status: 400 }
             );
         }
 
         // Validate saveToBalance & balanceUsed
-        if (typeof saveToBalance !== 'number' || saveToBalance < 0) {
+        if (typeof saveToBalance !== 'number' || !Number.isFinite(saveToBalance) || saveToBalance < 0) {
             return NextResponse.json(
-                { success: false, error: 'Invalid saveToBalance amount' },
+                { success: false, error: 'Nominal simpan ke saldo tidak valid' },
                 { status: 400 }
             );
         }
-        if (typeof balanceUsed !== 'number' || balanceUsed < 0) {
+        if (typeof balanceUsed !== 'number' || !Number.isFinite(balanceUsed) || balanceUsed < 0) {
             return NextResponse.json(
-                { success: false, error: 'Invalid balanceUsed amount' },
+                { success: false, error: 'Nominal penggunaan saldo tidak valid' },
                 { status: 400 }
+            );
+        }
+        if (amount + balanceUsed <= 0) {
+            return NextResponse.json(
+                { success: false, error: 'Total pembayaran harus lebih dari 0' },
+                { status: 400 }
+            );
+        }
+
+        const { id } = await params;
+        const customerId = await resolveCustomerId(id);
+        if (!customerId) {
+            return NextResponse.json(
+                { success: false, error: 'Customer not found' },
+                { status: 404 }
             );
         }
 
@@ -91,9 +97,15 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
         if (error instanceof AuthError) {
             return NextResponse.json({ success: false, error: error.message }, { status: error.status });
         }
+        if (
+            error instanceof Error &&
+            (error.message === 'Saldo tidak mencukupi' || error.message === 'Simpan ke saldo melebihi kembalian')
+        ) {
+            return NextResponse.json({ success: false, error: error.message }, { status: 400 });
+        }
         console.error('Error processing payment:', error);
         return NextResponse.json(
-            { success: false, error: 'Failed to process payment' },
+            { success: false, error: 'Gagal memproses pembayaran' },
             { status: 500 }
         );
     }

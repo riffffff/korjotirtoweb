@@ -1,6 +1,7 @@
 import prisma from '@/lib/prisma';
 import type { Prisma } from '@prisma/client';
 import { allocatePaymentFifo, calculateBillPenalty } from '@/lib/billing';
+import { getBillingConfig } from '@/services/server/setting.service';
 
 function periodName(period: string) {
     const [year, month] = period.split('-');
@@ -16,43 +17,54 @@ export async function processCustomerPaymentInTransaction(tx: PaymentTransaction
     saveToDeposit: number;
     useDeposit: number;
     isOnline?: boolean;
+    penaltyFee?: number;
 }) {
+        // Serialize concurrent payments for the same customer to prevent race conditions / lost updates
+        await tx.$executeRaw`
+            SELECT id FROM customers
+            WHERE id = ${params.customerId}::uuid AND deleted_at IS NULL
+            FOR UPDATE
+        `;
+
         const customer = await tx.customer.findFirst({ where: { id: params.customerId, deletedAt: null } });
         if (!customer) throw new Error('Customer not found');
         if (params.useDeposit > Number(customer.balance)) throw new Error('Saldo tidak mencukupi');
 
+        const penaltyFee = params.penaltyFee ?? (await getBillingConfig()).PENALTY_FEE;
+
         const bills = await tx.bill.findMany({
             where: {
                 deletedAt: null,
+                paymentStatus: { not: 'PAID' },
                 meterReading: { customerId: params.customerId, deletedAt: null },
             },
             include: { meterReading: true },
             orderBy: { meterReading: { period: 'asc' } },
         });
 
-        // Always calculate FIFO from the complete chronological bill history.
-        // This prevents a newer bill from being selected ahead of an older
-        // outstanding bill, even when stored status data is stale.
-        const outstandingBills = bills.filter((bill) => {
-            const penalty = calculateBillPenalty(
-                bill.meterReading.period,
-                bill.paymentStatus === 'PARTIAL' ? 'PARTIAL' : 'UNPAID',
-                bill.paidAt,
-            );
-            return Number(bill.totalAmount) + penalty - Number(bill.amountPaid) > 0;
-        });
-        const allocation = allocatePaymentFifo(
-            outstandingBills.map((bill) => ({
-                id: bill.id,
-                period: bill.meterReading.period,
-                totalAmount: Number(bill.totalAmount),
-                amountPaid: Number(bill.amountPaid),
-                penalty: calculateBillPenalty(
+        // Always calculate FIFO from chronological unpaid/partial bill history.
+        // Already-PAID bills are excluded so historical paid periods are never re-penalized.
+        const outstandingBills = bills
+            .map((bill) => {
+                const status = bill.paymentStatus === 'PARTIAL' ? 'PARTIAL' as const : 'UNPAID' as const;
+                const penalty = calculateBillPenalty(
                     bill.meterReading.period,
-                    bill.paymentStatus === 'PARTIAL' ? 'PARTIAL' : 'UNPAID',
+                    status,
                     bill.paidAt,
-                ),
-            })),
+                    penaltyFee,
+                );
+                return {
+                    id: bill.id,
+                    period: bill.meterReading.period,
+                    totalAmount: Number(bill.totalAmount),
+                    amountPaid: Number(bill.amountPaid),
+                    penalty,
+                };
+            })
+            .filter((bill) => bill.totalAmount + bill.penalty - bill.amountPaid > 0);
+
+        const allocation = allocatePaymentFifo(
+            outstandingBills,
             params.cashAmount + params.useDeposit,
         );
         if (params.saveToDeposit > allocation.change) throw new Error('Simpan ke saldo melebihi kembalian');

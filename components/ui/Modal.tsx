@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 interface ModalProps {
@@ -35,16 +36,16 @@ export default function Modal({
 
     // Close on escape key
     useEffect(() => {
+        if (!isOpen) return;
         const handleEscape = (e: KeyboardEvent) => {
             if (e.key === 'Escape') onClose();
         };
-        if (isOpen) {
-            document.addEventListener('keydown', handleEscape);
-            document.body.style.overflow = 'hidden';
-        }
+        const previousOverflow = document.body.style.overflow;
+        document.addEventListener('keydown', handleEscape);
+        document.body.style.overflow = 'hidden';
         return () => {
             document.removeEventListener('keydown', handleEscape);
-            document.body.style.overflow = '';
+            document.body.style.overflow = previousOverflow;
         };
     }, [isOpen, onClose]);
 
@@ -55,7 +56,7 @@ export default function Modal({
 
     if (!isOpen) return null;
 
-    return (
+    const modalContent = (
         <div
             className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in"
             onClick={handleBackdropClick}
@@ -87,4 +88,6 @@ export default function Modal({
             </div>
         </div>
     );
+
+    return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 }

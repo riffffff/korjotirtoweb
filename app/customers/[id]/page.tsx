@@ -2,6 +2,7 @@
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useState } from 'react';
+import axios from 'axios';
 import { useCustomerDetail, clearCustomerCaches } from '@/hooks/useCustomer';
 import { useAuth } from '@/hooks/useAuth';
 import { useSettings } from '@/hooks/useSettings';
@@ -69,6 +70,14 @@ export default function CustomerDetailPage() {
             refetch();
         } catch (err) {
             console.error('Payment failed:', err);
+            const serverError = axios.isAxiosError(err)
+                ? (err.response?.data as { error?: string } | undefined)?.error
+                : undefined;
+            setFeedback({
+                title: 'Gagal memproses pembayaran',
+                message: serverError || 'Terjadi kesalahan saat memproses pembayaran.',
+            });
+            throw err;
         }
     };
 
@@ -210,7 +219,35 @@ export default function CustomerDetailPage() {
         }
     };
 
-    if (loading) return <AppLayout><main className={`${isAdmin ? 'w-full' : 'max-w-6xl mx-auto'} px-4 md:px-6 py-5 md:py-6`}><LoadingState variant="skeleton-detail" /></main></AppLayout>;
+    if (loading) {
+        return (
+            <AppLayout>
+                <header className="sticky top-0 z-10 bg-white/80 backdrop-blur-md border-b border-neutral-100">
+                    <div className={`${isAdmin ? 'w-full' : 'max-w-6xl mx-auto'} px-4 md:px-6 py-3 md:py-4 flex items-center justify-between gap-3 md:gap-4`}>
+                        <div className="flex items-center gap-3 min-w-0">
+                            <div className="flex items-center gap-2.5 shrink-0">
+                                <Link
+                                    href="/"
+                                    aria-label="Kembali ke Daftar Pelanggan"
+                                    className="p-2 -ml-2 rounded-lg text-neutral-600 hover:text-blue-600 hover:bg-neutral-100 transition-colors"
+                                >
+                                    <ArrowLeft className="w-5 h-5" />
+                                </Link>
+                                <div className="w-9 h-9 md:w-10 md:h-10 rounded-full bg-neutral-200/80 animate-pulse shrink-0" />
+                            </div>
+                            <div className="space-y-1.5 min-w-0">
+                                <div className="h-5 w-36 bg-neutral-200/80 rounded animate-pulse" />
+                                <div className="h-3.5 w-24 bg-neutral-200/80 rounded animate-pulse" />
+                            </div>
+                        </div>
+                    </div>
+                </header>
+                <main className={`${isAdmin ? 'w-full' : 'max-w-6xl mx-auto'} px-4 md:px-6 py-5 md:py-6`}>
+                    <LoadingState variant="skeleton-detail" />
+                </main>
+            </AppLayout>
+        );
+    }
     if (error) return <AppLayout><ErrorState message={error} /></AppLayout>;
     if (!customer) return <AppLayout><ErrorState message="Pelanggan tidak ditemukan" /></AppLayout>;
 

@@ -5,7 +5,8 @@ import { useAuth } from '@/hooks/useAuth';
 import AppLayout from '@/components/layout/AppLayout';
 import { DashboardNavigationButton } from '@/components/admin/AdminPageNavigation';
 import LoadingState from '@/components/state/LoadingState';
-import PasswordConfirm from '@/components/ui/PasswordConfirm';
+import Modal from '@/components/ui/Modal';
+import Button from '@/components/ui/Button';
 import FileUpload from '@/components/ui/FileUpload';
 import MonthYearPicker from '@/components/ui/MonthYearPicker';
 import {
@@ -32,7 +33,7 @@ export default function ImportPage() {
         return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     });
 
-    // Password confirmation modal state
+    // Confirmation modal state
     const [showImportConfirm, setShowImportConfirm] = useState(false);
 
     const isRunning = job.status === 'validating' || job.status === 'importing';
@@ -182,7 +183,7 @@ export default function ImportPage() {
                             type="button"
                             onClick={handleImportClick}
                             disabled={isRunning || !selectedFile}
-                            className={`w-full sm:w-auto sm:min-w-[160px] py-2.5 px-5 rounded-xl font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                            className={`w-full sm:w-auto sm:min-w-40 py-2.5 px-5 rounded-xl font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer ${
                                 isRunning || !selectedFile
                                     ? 'bg-neutral-100 text-neutral-400 border border-neutral-200/80 cursor-not-allowed'
                                     : 'bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white shadow-sm'
@@ -222,7 +223,7 @@ export default function ImportPage() {
 
                         {/* Error Table */}
                         <div className="overflow-hidden border border-rose-200 rounded-xl bg-white shadow-sm">
-                            <div className="max-h-[60vh] md:max-h-[calc(100vh-340px)] min-h-[280px] overflow-auto">
+                            <div className="max-h-[60vh] md:max-h-[calc(100vh-340px)] min-h-70 overflow-auto">
                                 <table className="w-full text-left text-xs">
                                     <thead className="bg-rose-50 text-rose-900 sticky top-0 z-10 font-semibold border-b border-rose-200">
                                         <tr>
@@ -302,16 +303,40 @@ export default function ImportPage() {
                 )}
             </main>
 
-            {/* Password Confirmation Modal */}
-            <PasswordConfirm
+            {/* Import Confirmation Modal */}
+            <Modal
                 isOpen={showImportConfirm}
-                onClose={() => setShowImportConfirm(false)}
-                onConfirm={handleImportConfirmed}
+                onClose={() => !isRunning && setShowImportConfirm(false)}
                 title="Konfirmasi Import"
-                description="Masukkan password admin untuk memproses import tagihan."
-                confirmText="Mulai Import"
-                loading={isRunning}
-            />
+                maxWidth="sm"
+            >
+                <div className="space-y-4">
+                    <p className="text-sm text-neutral-600">
+                        Mulai import data tagihan dari file{' '}
+                        <strong className="text-neutral-900 break-all">{selectedFile?.name}</strong>{' '}
+                        untuk periode <strong className="text-neutral-900">{selectedPeriod}</strong>?
+                    </p>
+                    <div className="flex gap-3 pt-1">
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={() => setShowImportConfirm(false)}
+                            disabled={isRunning}
+                            className="flex-1"
+                        >
+                            Batal
+                        </Button>
+                        <Button
+                            type="button"
+                            onClick={() => void handleImportConfirmed()}
+                            loading={isRunning}
+                            className="flex-1"
+                        >
+                            Mulai Import
+                        </Button>
+                    </div>
+                </div>
+            </Modal>
         </AppLayout>
     );
 }

@@ -14,13 +14,14 @@ const navigationItems = [
 ];
 
 export default function MobileAdminNavigation() {
-    const pathname = usePathname();
+    const pathname = usePathname() || '';
     const { isAdmin } = useAuth();
 
     const isCustomerDetailPage =
         pathname.startsWith('/customerNumber/') || pathname.startsWith('/customers/');
+    const showNav = (isAdmin || pathname.startsWith('/admin')) && !pathname.startsWith('/login') && !isCustomerDetailPage;
 
-    if (!isAdmin || pathname === '/login' || isCustomerDetailPage) return null;
+    if (!showNav) return null;
 
     return (
         <nav className="fixed inset-x-3 bottom-3 z-30 rounded-2xl border border-slate-200 bg-white/95 p-2 shadow-lg backdrop-blur md:hidden" aria-label="Navigasi admin">

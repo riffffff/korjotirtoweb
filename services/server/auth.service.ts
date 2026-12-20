@@ -3,7 +3,7 @@ import prisma from '@/lib/prisma';
 
 export async function authenticateAdmin(username: string, password: string) {
     const user = await prisma.users.findUnique({ where: { username } });
-    if (!user || !user.is_active || !(await bcrypt.compare(password, user.password))) return null;
+    if (!user || !user.is_active || user.role !== 'admin' || !(await bcrypt.compare(password, user.password))) return null;
     return {
         id: user.id,
         username: user.username,

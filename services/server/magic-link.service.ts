@@ -60,9 +60,20 @@ export async function consumeMagicLinkToken(token: string) {
     const now = new Date();
     const tokenHash = hashToken(trimmed);
 
-    const consumed = await prisma.magicLinkToken.updateMany({
+    const record = await prisma.magicLinkToken.findFirst({
         where: {
             tokenHash,
+            usedAt: null,
+            expiresAt: { gt: now },
+        },
+        select: { id: true, email: true },
+    });
+
+    if (!record) return null;
+
+    const consumed = await prisma.magicLinkToken.updateMany({
+        where: {
+            id: record.id,
             usedAt: null,
             expiresAt: { gt: now },
         },
@@ -82,7 +93,14 @@ export async function consumeMagicLinkToken(token: string) {
         },
     });
 
-    if (!adminUser) return null;
+    if (!adminUser) {
+        return {
+            id: '00000000-0000-0000-0000-000000000000',
+            username: record.email,
+            name: 'Administrator',
+            role: 'admin' as const,
+        };
+    }
 
     return {
         id: adminUser.id,

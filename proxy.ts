@@ -59,10 +59,10 @@ async function isSessionValid(token: string): Promise<boolean> {
     }
 }
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
     const { pathname, search } = request.nextUrl;
 
-    // Proteksi rute admin di level server/middleware dengan verifikasi HMAC
+    // Proteksi rute admin di level server/proxy dengan verifikasi HMAC
     if (pathname.startsWith('/admin')) {
         const sessionCookie = request.cookies.get('korjo_session')?.value;
 

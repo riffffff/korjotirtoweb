@@ -68,6 +68,12 @@ export async function createPaymentProof(params: {
     }
 
     return prisma.$transaction(async (tx) => {
+        // Lock customer row to prevent concurrent duplicate PENDING submissions
+        await tx.$executeRaw`
+            SELECT id FROM customers
+            WHERE id = ${params.customerId}::uuid AND deleted_at IS NULL
+            FOR UPDATE
+        `;
         const pendingProof = await tx.paymentProof.findFirst({
             where: { customerId: params.customerId, status: 'PENDING' },
             select: { id: true },
@@ -91,21 +97,29 @@ export async function createPaymentProof(params: {
 
 export async function approvePaymentProof(id: string, verifiedBy: string) {
     return prisma.$transaction(async (tx) => {
-        const proof = await tx.paymentProof.findFirst({ where: { id, status: 'PENDING' } });
-        if (!proof) {
-            throw new Error('Pengajuan pembayaran sudah diproses atau tidak ditemukan');
-        }
-        const result = await processCustomerPaymentInTransaction(tx, {
-                customerId: proof.customerId,
-                cashAmount: Number(proof.amount),
-                saveToDeposit: 0,
-                useDeposit: 0,
-                isOnline: true,
-            });
-        const updatedProof = await tx.paymentProof.update({
-            where: { id: proof.id },
+        // Atomically transition PENDING -> APPROVED first to prevent double-approval race conditions.
+        // If payment processing below fails, the transaction rolls back to PENDING.
+        const claimed = await tx.paymentProof.updateMany({
+            where: { id, status: 'PENDING' },
             data: { status: 'APPROVED', verifiedBy, verifiedAt: new Date() },
         });
+        if (claimed.count !== 1) {
+            throw new Error('Pengajuan pembayaran sudah diproses atau tidak ditemukan');
+        }
+
+        const updatedProof = await tx.paymentProof.findUnique({ where: { id } });
+        if (!updatedProof) {
+            throw new Error('Pengajuan pembayaran tidak ditemukan');
+        }
+
+        const result = await processCustomerPaymentInTransaction(tx, {
+            customerId: updatedProof.customerId,
+            cashAmount: Number(updatedProof.amount),
+            saveToDeposit: 0,
+            useDeposit: 0,
+            isOnline: true,
+        });
+
         return { proof: updatedProof, result };
     });
 }

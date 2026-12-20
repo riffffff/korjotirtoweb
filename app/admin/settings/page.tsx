@@ -77,7 +77,7 @@ export default function SettingsPage() {
             setTemplateDraft(currentTemplate);
             setSavedTemplateValue(currentTemplate);
             setSavedPaymentDraft(paymentDraft);
-            setSaveMessage({ success: true, text: 'Template pesan WA berhasil disimpan.' });
+            setSaveMessage({ success: true, text: 'Pengaturan pembayaran berhasil disimpan.' });
         } catch (err) {
             const message = err instanceof Error ? err.message : 'Gagal menyimpan pengaturan';
             setSaveMessage({ success: false, text: message });
@@ -94,7 +94,7 @@ export default function SettingsPage() {
 
     const settingsLoading = (
         <AppLayout>
-            <PageHeader title="Pengaturan" subtitle="Atur template pesan WhatsApp" actions={<DashboardNavigationButton />} />
+            <PageHeader title="Pengaturan" subtitle="Atur informasi pembayaran online" actions={<DashboardNavigationButton />} />
             <main className="w-full px-4 md:px-6 py-5 md:py-6 space-y-4">
                 <LoadingState variant="skeleton-settings" />
             </main>

@@ -1,9 +1,12 @@
 import "./globals.css";
+import { cookies } from 'next/headers';
 import { ThemeModeScript } from 'flowbite-react';
 import { Inter, Poppins } from 'next/font/google';
+import { AuthProvider } from '@/context/AuthContext';
 import { SidebarProvider } from '@/components/layout/AppLayout';
 import { ImportJobProvider } from '@/context/ImportJobContext';
 import FloatingImportProgress from '@/components/import/FloatingImportProgress';
+import { authCookie, getSessionUserFromToken } from '@/lib/auth';
 import type { Metadata, Viewport } from 'next';
 
 const inter = Inter({
@@ -38,15 +41,16 @@ export const viewport: Viewport = {
   themeColor: '#0288d1',
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const cookieStore = await cookies();
+  const initialUser = getSessionUserFromToken(cookieStore.get(authCookie.name)?.value);
+
   return (
     <html lang="id" suppressHydrationWarning className={`${inter.variable} ${poppins.variable}`}>
       <head>
@@ -54,12 +58,14 @@ export default function RootLayout({
 
       </head>
       <body className="font-sans">
-        <ImportJobProvider>
-          <SidebarProvider>
-            {children}
-            <FloatingImportProgress />
-          </SidebarProvider>
-        </ImportJobProvider>
+        <AuthProvider initialUser={initialUser}>
+          <ImportJobProvider>
+            <SidebarProvider>
+              {children}
+              <FloatingImportProgress />
+            </SidebarProvider>
+          </ImportJobProvider>
+        </AuthProvider>
       </body>
     </html>
   );

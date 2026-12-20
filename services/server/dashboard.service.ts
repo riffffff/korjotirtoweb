@@ -1,4 +1,6 @@
 import prisma from '@/lib/prisma';
+import { calculateBillPenalty } from '@/lib/billing';
+import { getBillingConfig } from '@/services/server/setting.service';
 import type {
     DailyPaymentFrequencyDTO,
     DashboardStatsDTO,
@@ -31,6 +33,7 @@ function createEmptyDays(): DailyPaymentFrequencyDTO[] {
 
 export async function getDashboardStats(): Promise<DashboardStatsDTO> {
     const [
+        billingConfig,
         totalCustomers,
         revenueResult,
         balanceResult,
@@ -39,6 +42,7 @@ export async function getDashboardStats(): Promise<DashboardStatsDTO> {
         unpaidBills,
         allPayments,
     ] = await Promise.all([
+        getBillingConfig(),
         prisma.customer.count({ where: { deletedAt: null } }),
         prisma.payment.aggregate({
             where: { deletedAt: null },
@@ -70,8 +74,11 @@ export async function getDashboardStats(): Promise<DashboardStatsDTO> {
                 remaining: true,
                 totalAmount: true,
                 amountPaid: true,
+                paymentStatus: true,
+                paidAt: true,
                 meterReading: {
                     select: {
+                        period: true,
                         customerId: true,
                         customer: {
                             select: { id: true, name: true, customerNumber: true, phone: true },
@@ -142,17 +149,22 @@ export async function getDashboardStats(): Promise<DashboardStatsDTO> {
         totalAmount: Number(pendingProofsResult._sum.amount ?? 0),
     };
 
-    // Calculate Top Delinquents (prioritize most unpaid months, then highest debt)
+    // Calculate Top Delinquents & Total Outstanding (including penalties from billing settings)
+    let totalOutstanding = 0;
     const delinquentMap = new Map<string, DelinquentCustomerDTO>();
     for (const bill of unpaidBills) {
         const cust = bill.meterReading?.customer;
         if (!cust) continue;
 
-        const remaining = Number(
-            Number(bill.remaining) > 0
-                ? bill.remaining
-                : Math.max(0, Number(bill.totalAmount) - Number(bill.amountPaid))
+        const status = bill.paymentStatus === 'PARTIAL' ? 'PARTIAL' : 'UNPAID';
+        const penalty = calculateBillPenalty(
+            bill.meterReading.period,
+            status,
+            bill.paidAt,
+            billingConfig.PENALTY_FEE,
         );
+        const remaining = Math.max(0, Number(bill.totalAmount) + penalty - Number(bill.amountPaid));
+        totalOutstanding += remaining;
 
         const existing = delinquentMap.get(cust.id);
         if (!existing) {
@@ -316,7 +328,8 @@ export async function getDashboardStats(): Promise<DashboardStatsDTO> {
     return {
         totalCustomers,
         totalRevenue: Number(revenueResult._sum.amount ?? 0),
-        totalOutstanding: Number(balanceResult._sum.balance ?? 0),
+        totalOutstanding,
+        totalCustomerBalance: Number(balanceResult._sum.balance ?? 0),
         periods: periodStats,
         pendingProofs,
         topDelinquents,
