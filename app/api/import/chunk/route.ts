@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { AuthError, requireAdmin } from '@/lib/auth';
-import { importChunkCustomers } from '@/services/server/import.service';
+import { importChunkCustomers, type MeterResetWarningItem } from '@/services/server/import.service';
 import type { ParsedExcelRow } from '@/lib/excel-parser';
 import { errorResponse, successResponse } from '@/lib/api-response';
 
@@ -12,6 +12,7 @@ interface ChunkRequestBody {
     chunkIndex: number;
     totalChunks: number;
     isLastChunk?: boolean;
+    confirmedMeterResets?: MeterResetWarningItem[];
 }
 
 export async function POST(request: NextRequest) {
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest) {
 
     try {
         const body = (await request.json()) as ChunkRequestBody;
-        const { period, rows, chunkIndex, totalChunks, isLastChunk } = body;
+        const { period, rows, chunkIndex, totalChunks, isLastChunk, confirmedMeterResets } = body;
 
         if (!period || typeof period !== 'string' || !/^\d{4}-\d{2}$/.test(period)) {
             return errorResponse('Periode tagihan tidak valid', 400);
@@ -34,7 +35,12 @@ export async function POST(request: NextRequest) {
         }
 
         const isLast = Boolean(isLastChunk || chunkIndex === totalChunks - 1);
-        const result = await importChunkCustomers(rows, period, isLast);
+        const result = await importChunkCustomers(
+            rows,
+            period,
+            isLast,
+            isLast ? confirmedMeterResets : undefined,
+        );
 
         return successResponse({
             success: true,

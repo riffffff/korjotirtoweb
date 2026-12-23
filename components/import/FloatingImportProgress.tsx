@@ -1,7 +1,7 @@
 'use client';
 import React, { useEffect } from 'react';
 import { useImportJob } from '@/context/ImportJobContext';
-import { Loader2, CheckCircle2, AlertCircle, X } from 'lucide-react';
+import { Loader2, CheckCircle2, AlertCircle, AlertTriangle, X } from 'lucide-react';
 
 export default function FloatingImportProgress() {
     const {
@@ -32,13 +32,17 @@ export default function FloatingImportProgress() {
                         ? 'bg-blue-600 text-white border-blue-500 ring-4 ring-blue-500/20'
                         : status === 'completed'
                           ? 'bg-emerald-600 text-white border-emerald-500 ring-4 ring-emerald-500/20'
-                          : 'bg-rose-600 text-white border-rose-500 ring-4 ring-rose-500/20'
+                          : status === 'awaiting_confirmation'
+                            ? 'bg-amber-600 text-white border-amber-500 ring-4 ring-amber-500/20'
+                            : 'bg-rose-600 text-white border-rose-500 ring-4 ring-rose-500/20'
                 }`}
             >
                 {isRunning ? (
                     <Loader2 className="w-4 h-4 animate-spin shrink-0" />
                 ) : status === 'completed' ? (
                     <CheckCircle2 className="w-4 h-4 shrink-0 text-white" />
+                ) : status === 'awaiting_confirmation' ? (
+                    <AlertTriangle className="w-4 h-4 shrink-0 text-white" />
                 ) : (
                     <AlertCircle className="w-4 h-4 shrink-0 text-white" />
                 )}
@@ -48,7 +52,9 @@ export default function FloatingImportProgress() {
                         ? `Mengimpor: ${percent}%`
                         : status === 'completed'
                           ? 'Import Selesai!'
-                          : 'Import Gagal'}
+                          : status === 'awaiting_confirmation'
+                            ? 'Perlu Konfirmasi Ganti Meter'
+                            : 'Import Gagal'}
                 </span>
 
                 {!isRunning && (

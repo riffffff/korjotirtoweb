@@ -13,6 +13,7 @@ import {
     FileSpreadsheet,
     Download,
     AlertCircle,
+    AlertTriangle,
     CheckCircle2,
     Calendar,
     X,
@@ -200,6 +201,82 @@ export default function ImportPage() {
                         </button>
                     </div>
                 </div>
+
+                {/* Meter Reset Confirmation Section (Meter Awal = 0) */}
+                {job.status === 'awaiting_confirmation' && job.meterResetWarnings.length > 0 && (
+                    <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 md:p-5 space-y-4 animate-in fade-in duration-200">
+                        <div className="flex items-start gap-2.5">
+                            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                            <div className="space-y-1">
+                                <p className="text-xs sm:text-sm font-bold text-amber-950">
+                                    Terdeteksi {job.meterResetWarnings.length} pelanggan dengan meter awal 0 m³ (Ganti Meteran)
+                                </p>
+                                <p className="text-xs text-amber-800 leading-relaxed">
+                                    Stand meter awal 0 m³ berbeda dengan meter akhir bulan sebelumnya. Jika pelanggan di bawah ini
+                                    memang ganti meteran baru, Anda dapat mengonfirmasi untuk melanjutkan import tanpa membuat
+                                    nomor pelanggan baru.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="overflow-hidden border border-amber-200 rounded-xl bg-white shadow-sm">
+                            <div className="max-h-[45vh] overflow-auto">
+                                <table className="w-full text-left text-xs">
+                                    <thead className="bg-amber-50 text-amber-900 sticky top-0 z-10 font-semibold border-b border-amber-200">
+                                        <tr>
+                                            <th className="py-2.5 px-3">Baris</th>
+                                            <th className="py-2.5 px-3">No. Pelanggan</th>
+                                            <th className="py-2.5 px-3">Nama</th>
+                                            <th className="py-2.5 px-3">Meter Akhir Sebelumnya</th>
+                                            <th className="py-2.5 px-3">Meter Baru (Excel)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-amber-100">
+                                        {job.meterResetWarnings.map((item) => (
+                                            <tr key={`${item.customerNumber}-${item.excelRow}`} className="hover:bg-amber-50/50">
+                                                <td className="py-2 px-3 font-medium text-neutral-600 whitespace-nowrap">
+                                                    Baris {item.excelRow}
+                                                </td>
+                                                <td className="py-2 px-3 font-semibold text-neutral-800 whitespace-nowrap">
+                                                    No. {item.customerNumber}
+                                                </td>
+                                                <td className="py-2 px-3 font-medium text-neutral-800 whitespace-nowrap">
+                                                    {item.name}
+                                                </td>
+                                                <td className="py-2 px-3 text-neutral-700 whitespace-nowrap">
+                                                    {item.previousMeterEnd} m³{' '}
+                                                    <span className="text-neutral-500">({item.previousPeriod})</span>
+                                                </td>
+                                                <td className="py-2 px-3 font-semibold text-amber-800 whitespace-nowrap">
+                                                    {item.newMeterStart} m³ → {item.newMeterEnd} m³
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
+                            <button
+                                type="button"
+                                onClick={job.cancelMeterReset}
+                                disabled={isRunning}
+                                className="py-2 px-4 bg-white hover:bg-neutral-100 text-neutral-700 text-xs font-semibold rounded-xl border border-neutral-200 transition-all cursor-pointer"
+                            >
+                                Batal
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => void job.confirmMeterResetAndContinue()}
+                                disabled={isRunning}
+                                className="py-2 px-4 bg-amber-600 hover:bg-amber-700 active:scale-[0.99] text-white text-xs font-semibold rounded-xl shadow-sm transition-all cursor-pointer"
+                            >
+                                Konfirmasi Ganti Meteran & Lanjutkan Import
+                            </button>
+                        </div>
+                    </div>
+                )}
 
                 {/* Validation Errors Section */}
                 {job.errors && job.errors.length > 0 && (

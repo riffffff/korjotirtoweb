@@ -35,20 +35,37 @@ export async function POST(request: NextRequest) {
             return errorResponse('Tidak ada data pelanggan yang valid di file Excel', 400);
         }
 
-        const errors = await validateCustomersExcelRows(rows, period);
+        const { errors, meterResetWarnings } = await validateCustomersExcelRows(rows, period);
 
         if (errors.length > 0) {
             return successResponse({
                 isValid: false,
+                needsMeterResetConfirmation: false,
                 total: rows.length,
                 errors,
+                meterResetWarnings,
                 message: `Ditemukan ${errors.length} data tidak cocok. Import dibatalkan demi keamanan database.`,
+            });
+        }
+
+        if (meterResetWarnings.length > 0) {
+            return successResponse({
+                isValid: false,
+                needsMeterResetConfirmation: true,
+                total: rows.length,
+                errors: [],
+                meterResetWarnings,
+                rows,
+                message: `Ditemukan ${meterResetWarnings.length} pelanggan dengan meter awal 0 m³ (terindikasi ganti meteran). Konfirmasi untuk melanjutkan import.`,
             });
         }
 
         return successResponse({
             isValid: true,
+            needsMeterResetConfirmation: false,
             total: rows.length,
+            errors: [],
+            meterResetWarnings: [],
             rows,
             message: `Verifikasi 3 lapis berhasil! Seluruh ${rows.length} baris valid.`,
         });

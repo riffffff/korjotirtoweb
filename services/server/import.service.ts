@@ -20,6 +20,21 @@ export interface ImportErrorItem {
     message: string;
 }
 
+export interface MeterResetWarningItem {
+    excelRow: number;
+    customerNumber: number;
+    name: string;
+    previousPeriod: string;
+    previousMeterEnd: number;
+    newMeterStart: number;
+    newMeterEnd: number;
+}
+
+export interface ImportValidationResult {
+    errors: ImportErrorItem[];
+    meterResetWarnings: MeterResetWarningItem[];
+}
+
 export type ImportProgress = {
     type: 'status' | 'progress' | 'complete' | 'error';
     message: string;
@@ -72,7 +87,9 @@ function periodName(period: string) {
 export async function validateCustomersExcelRows(
     rows: ParsedExcelRow[],
     period: string,
-): Promise<ImportErrorItem[]> {
+    options?: { allowMeterResetFor?: Iterable<number> },
+): Promise<ImportValidationResult> {
+    const allowedMeterResetSet = new Set(options?.allowMeterResetFor ?? []);
     const [config, allCustomers] = await Promise.all([
         getBillingConfig(),
         prisma.customer.findMany({
@@ -101,6 +118,7 @@ export async function validateCustomersExcelRows(
     const byNormalizedName = new Map(activeCustomers.map((c) => [normalizeName(c.name), c]));
 
     const errors: ImportErrorItem[] = [];
+    const meterResetWarnings: MeterResetWarningItem[] = [];
     const seenNumbersInExcel = new Map<number, number>();
     const seenNamesInExcel = new Map<string, { excelRow: number; name: string }>();
 
@@ -216,15 +234,30 @@ export async function validateCustomersExcelRows(
             // 8. Verifikasi Kontinuitas Stand Meter Air
             const prevReading = existingCustomer.meterReadings.find((r) => r.period < period);
             if (prevReading && row.meterStart !== prevReading.meterEnd) {
-                errors.push({
-                    excelRow: row.excelRow,
-                    customerNumber: row.customerNumber,
-                    name: row.name,
-                    issueType: 'METER_AWAL_TIDAK_COCOK',
-                    excelValue: `${row.meterStart} m³`,
-                    systemValue: `${prevReading.meterEnd} m³ (Periode ${prevReading.period})`,
-                    message: `Stand meter awal (${row.meterStart} m³) tidak cocok dengan meter akhir bulan sebelumnya (${prevReading.meterEnd} m³ pada periode ${prevReading.period}).`,
-                });
+                const isMeterResetToZero = row.meterStart === 0 && prevReading.meterEnd > 0;
+                if (isMeterResetToZero) {
+                    if (!allowedMeterResetSet.has(row.customerNumber)) {
+                        meterResetWarnings.push({
+                            excelRow: row.excelRow,
+                            customerNumber: row.customerNumber,
+                            name: row.name,
+                            previousPeriod: prevReading.period,
+                            previousMeterEnd: prevReading.meterEnd,
+                            newMeterStart: row.meterStart,
+                            newMeterEnd: row.meterEnd,
+                        });
+                    }
+                } else {
+                    errors.push({
+                        excelRow: row.excelRow,
+                        customerNumber: row.customerNumber,
+                        name: row.name,
+                        issueType: 'METER_AWAL_TIDAK_COCOK',
+                        excelValue: `${row.meterStart} m³`,
+                        systemValue: `${prevReading.meterEnd} m³ (Periode ${prevReading.period})`,
+                        message: `Stand meter awal (${row.meterStart} m³) tidak cocok dengan meter akhir bulan sebelumnya (${prevReading.meterEnd} m³ pada periode ${prevReading.period}).`,
+                    });
+                }
             }
         } else {
             // Pelanggan baru: pastikan namanya belum terdaftar di nomor lain
@@ -243,13 +276,14 @@ export async function validateCustomersExcelRows(
         }
     }
 
-    return errors;
+    return { errors, meterResetWarnings };
 }
 
 export async function importChunkCustomers(
     rows: ParsedExcelRow[],
     period: string,
     isLastChunk: boolean = false,
+    confirmedMeterResets?: MeterResetWarningItem[],
 ) {
     if (rows.length === 0) {
         return { success: true, processed: 0, newCustomers: 0, existingUpdated: 0 };
@@ -570,15 +604,44 @@ export async function importChunkCustomers(
             }
 
             if (isLastChunk) {
+                const meterResetDetails = (confirmedMeterResets ?? []).map((item) => ({
+                    customerNumber: item.customerNumber,
+                    name: item.name,
+                    previousPeriod: item.previousPeriod,
+                    previousMeterEnd: item.previousMeterEnd,
+                    newMeterStart: item.newMeterStart,
+                    newMeterEnd: item.newMeterEnd,
+                }));
+
                 await tx.audit_logs.create({
                     data: {
                         action: 'IMPORT',
                         entity_type: 'Customer',
                         performed_by: 'Admin',
-                        description: `Completed final chunk import for period ${period}`,
-                        details: { period, rowsInLastChunk: rows.length },
+                        description:
+                            meterResetDetails.length > 0
+                                ? `Completed final chunk import for period ${period} (dengan ${meterResetDetails.length} konfirmasi ganti meteran)`
+                                : `Completed final chunk import for period ${period}`,
+                        details: {
+                            period,
+                            rowsInLastChunk: rows.length,
+                            ...(meterResetDetails.length > 0 ? { meterResets: meterResetDetails } : {}),
+                        },
                     },
                 });
+
+                if (meterResetDetails.length > 0) {
+                    await tx.audit_logs.createMany({
+                        data: meterResetDetails.map((item) => ({
+                            action: 'METER_RESET',
+                            entity_type: 'Customer',
+                            entity_id: String(item.customerNumber),
+                            performed_by: 'Admin',
+                            description: `Ganti meteran No. ${item.customerNumber} (${item.name}) pada periode ${period}: ${item.previousMeterEnd} m³ (${item.previousPeriod}) → ${item.newMeterStart} m³`,
+                            details: item,
+                        })),
+                    });
+                }
             }
 
             return {
@@ -603,7 +666,19 @@ export async function importCustomersFromExcel(
         percent: 10,
     });
 
-    const errors = await validateCustomersExcelRows(rows, period);
+    const validation = await validateCustomersExcelRows(rows, period);
+    const errors: ImportErrorItem[] = [
+        ...validation.errors,
+        ...validation.meterResetWarnings.map((warning) => ({
+            excelRow: warning.excelRow,
+            customerNumber: warning.customerNumber,
+            name: warning.name,
+            issueType: 'METER_AWAL_TIDAK_COCOK' as const,
+            excelValue: `${warning.newMeterStart} m³`,
+            systemValue: `${warning.previousMeterEnd} m³ (Periode ${warning.previousPeriod})`,
+            message: `Stand meter awal (${warning.newMeterStart} m³) tidak cocok dengan meter akhir bulan sebelumnya (${warning.previousMeterEnd} m³ pada periode ${warning.previousPeriod}).`,
+        })),
+    ];
 
     if (errors.length > 0) {
         onProgress({
